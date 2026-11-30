@@ -24,47 +24,46 @@
         '<button class="inv-px" onclick="invClosePanel()">&#10005;</button>' +
       '</div>' +
       '<div class="inv-panel-kpis" id="invPKpis"></div>' +
-      '<div class="inv-pmn">' +
-        '<button class="inv-pmn-btn" onclick="invChgPMes(-1)">&#9664;</button>' +
-        '<span class="inv-pmn-label" id="invPMesLabel"></span>' +
-        '<button class="inv-pmn-btn" onclick="invChgPMes(1)">&#9654;</button>' +
-      '</div>' +
-      '<div class="inv-panel-tabs">' +
-        '<button class="inv-tab on" id="invTabRent" onclick="invSwitchTab(\'rent\')">Rentabilidade</button>' +
-        '<button class="inv-tab" id="invTabMov" onclick="invSwitchTab(\'mov\')">Movimenta&ccedil;&otilde;es</button>' +
-      '</div>' +
+      // Painel por mês (30/11/2026): lançar o mês fica no topo (rendimento +
+      // aporte/resgate juntos) e o histórico virou um extrato mês a mês por
+      // ano, recolhido nos anos anteriores. Antes eram duas abas com o
+      // formulário no fim de uma lista que crescia todo mês.
+      // Os ids invFiR*/invFiM* são lidos pelo investimentos-integra.js.
       '<div class="inv-panel-body">' +
-        '<div class="inv-tp on" id="invTpRent">' +
-          '<div id="invRentMesInfo"></div>' +
-          '<div id="invRentHist"></div>' +
-          '<div class="inv-ifrm">' +
-            '<span class="inv-ifrm-lbl">&#65291; Lan&ccedil;ar rentabilidade</span>' +
+        '<div class="inv-pmn">' +
+          '<button class="inv-pmn-btn" onclick="invChgPMes(-1)" aria-label="Mês anterior">&#9664;</button>' +
+          '<span class="inv-pmn-label" id="invPMesLabel"></span>' +
+          '<button class="inv-pmn-btn" onclick="invChgPMes(1)" aria-label="Próximo mês">&#9654;</button>' +
+        '</div>' +
+        '<div class="inv-falta" id="invPFalta"></div>' +
+        '<div class="inv-lm">' +
+          '<div class="inv-lm-sec">' +
+            '<div class="inv-lm-tit">Rendimento do m&ecirc;s</div>' +
+            '<div id="invRentMesInfo"></div>' +
             '<div class="inv-rmodo">' +
               '<button class="inv-rmodo-btn on" id="invRModoValBtn" onclick="invSetRModo(\'valor\')">Valor (R$)</button>' +
-              '<button class="inv-rmodo-btn" id="invRModoSaldoBtn" onclick="invSetRModo(\'saldo\')">Saldo atual</button>' +
+              '<button class="inv-rmodo-btn" id="invRModoSaldoBtn" onclick="invSetRModo(\'saldo\')">Saldo no fim do m&ecirc;s</button>' +
             '</div>' +
             '<div class="inv-ifrm-row">' +
-              '<input class="inv-ii" type="month" id="invFiRMes" style="max-width:140px" oninput="invCalcRentPreview()">' +
-              '<input class="inv-ii" placeholder="R$ rentabilidade" inputmode="decimal" id="invFiRVal">' +
-              '<input class="inv-ii" placeholder="R$ saldo atual" inputmode="decimal" id="invFiRSaldo" style="display:none" oninput="invCalcRentPreview()">' +
+              '<input type="hidden" id="invFiRMes">' +
+              '<input class="inv-ii" placeholder="R$ rendimento" inputmode="decimal" id="invFiRVal" enterkeyhint="done" onkeydown="if(event.key===\'Enter\')invAddRent()">' +
+              '<input class="inv-ii" placeholder="R$ saldo" inputmode="decimal" id="invFiRSaldo" style="display:none" oninput="invCalcRentPreview()" onkeydown="if(event.key===\'Enter\')invAddRent()">' +
               '<button class="inv-ib" onclick="invAddRent()">Salvar</button>' +
             '</div>' +
             '<div class="inv-rcalc" id="invFiRCalc"></div>' +
           '</div>' +
-        '</div>' +
-        '<div class="inv-tp" id="invTpMov">' +
-          '<div id="invMovMesInfo"></div>' +
-          '<div id="invMovHist"></div>' +
-          '<div class="inv-ifrm">' +
-            '<span class="inv-ifrm-lbl">&#65291; Aporte / Resgate</span>' +
+          '<div class="inv-lm-sec">' +
+            '<div class="inv-lm-tit">Aporte / resgate</div>' +
+            '<div id="invMovMesInfo"></div>' +
             '<div class="inv-ifrm-row">' +
-              '<select class="inv-ii" id="invFiMTipo" style="max-width:105px"><option value="aporte">Aporte</option><option value="resgate">Resgate</option></select>' +
-              '<input class="inv-ii" type="date" id="invFiMData" style="max-width:135px">' +
-              '<input class="inv-ii" placeholder="R$ valor" inputmode="decimal" id="invFiMVal">' +
+              '<select class="inv-ii" id="invFiMTipo" aria-label="Tipo"><option value="aporte">Aporte</option><option value="resgate">Resgate</option></select>' +
+              '<input class="inv-ii" type="date" id="invFiMData" aria-label="Data">' +
+              '<input class="inv-ii" placeholder="R$ valor" inputmode="decimal" id="invFiMVal" aria-label="Valor">' +
               '<button class="inv-ib" onclick="invAddMov()">Salvar</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
+        '<div class="inv-ext" id="invExtrato"></div>' +
       '</div>' +
       '<div class="inv-panel-acts">' +
         '<button class="inv-pa" onclick="invEditarAtivo()">'+(typeof iconeSVG==="function"?iconeSVG("editar"):"")+' Editar</button>' +
@@ -91,6 +90,11 @@
         '</div>' +
         '<div class="inv-fg"><label>Data de in&iacute;cio</label><input class="inv-fc" type="date" id="invNaData"></div>' +
         '<div class="inv-fg"><label>Observa&ccedil;&atilde;o (opcional)</label><input class="inv-fc" id="invNaObs" placeholder=""></div>' +
+        '<div class="inv-fg"><label for="invNaCdi">Comparar com o CDI</label><select class="inv-fc" id="invNaCdi">' +
+          '<option value="bruto">CDI bruto (lan&ccedil;o a rentabilidade antes do IR)</option>' +
+          '<option value="liquido">CDI l&iacute;quido de IR (lan&ccedil;o a rentabilidade j&aacute; l&iacute;quida)</option>' +
+          '<option value="nao">N&atilde;o comparar</option>' +
+        '</select></div>' +
         '<input type="hidden" id="invNaEditId">' +
       '</div>' +
       '<div class="inv-modal-foot">' +
@@ -123,6 +127,10 @@ var _invAtivoSel = null;     // objeto do ativo no panel
 var _invActiveTab = 'rent';  // aba ativa no panel
 var _invVistaAtual = 'lista';
 var _invAcumPer = 'inicio';  // 'inicio' | '12m' | 'custom'
+// Meses do periodo personalizado. Ficam aqui porque o renderInvest apaga e
+// recria os campos antes de calcular (antes o calculo lia sempre vazio e o
+// "Personalizado" mostrava o mesmo que "Desde o inicio").
+var _invAfDe = '', _invAfAte = '';
 var _invRModo = 'valor';     // 'valor' | 'saldo'
 
 function _invGetMes(){
@@ -189,29 +197,131 @@ function _invCalcAtivo(inv, ma){
   return { saldoInicial: si, aporte: ap, resgate: re, rent: rent, fechamento: si + ap - re + rent };
 }
 
-function _invCalcRentAcum(inv){
+// Rentabilidade acumulada (corrigida em 30/11/2026).
+// R$ = soma dos rendimentos do periodo (sempre esteve certo).
+// %  = juros compostos mes a mes, descontando aportes e resgates:
+//      taxa do mes = rendimento / (saldo inicial do mes + metade do
+//      aporte liquido do mes)  [Dietz modificado: o dinheiro que entra ou
+//      sai no meio do mes rende so parte dele]; acumulado = produto de
+//      (1 + taxa) - 1. Antes era rendimento total / saldo inicial do ativo,
+//      o que inflava quem recebe aportes (FGTS SiDi mostrava 12,1% em vez de
+//      2,5%) e encolhia quem tem resgates.
+// O saldo e reconstruido desde o primeiro mes mesmo quando o periodo
+// escolhido (12 meses / personalizado) comeca depois.
+function _invPeriodo(){
   var ma = _invGetMes();
-  var rents = (inv.rentabilidade || []);
-  if(_invAcumPer === '12m'){
-    var lim = _invAddMes(ma, -11);
-    rents = rents.filter(function(r){ return r.mes >= lim && r.mes <= ma; });
-  } else if(_invAcumPer === 'custom'){
-    var de = (document.getElementById('invAfDe') || {}).value;
-    var ate = (document.getElementById('invAfAte') || {}).value || ma;
-    rents = de ? rents.filter(function(r){ return r.mes >= de && r.mes <= ate; })
-               : rents.filter(function(r){ return r.mes <= ma; });
-  } else {
-    rents = rents.filter(function(r){ return r.mes <= ma; });
+  if(_invAcumPer === '12m') return { de: _invAddMes(ma, -11), ate: ma };
+  if(_invAcumPer === 'custom') return { de: _invAfDe || null, ate: _invAfAte || ma };
+  return { de: null, ate: ma };
+}
+function _invCalcRentAcum(inv){
+  var p = _invPeriodo();
+  return _invTwr(inv, p.de, p.ate);
+}
+function _invTwr(inv, de, ate){
+  var porMes = {}, meses = {};
+  function mesDe(m){ if(!porMes[m]) porMes[m] = { ap: 0, re: 0, rent: 0 }; meses[m] = 1; return porMes[m]; }
+  (inv.movimentacoes || []).forEach(function(m){
+    var mm = _invGetMesDe(m.data); if(!mm) return;
+    var v = Number(m.valor) || 0, x = mesDe(mm);
+    if(m.tipo === 'resgate') x.re += v; else x.ap += v;
+  });
+  (inv.rentabilidade || []).forEach(function(r){ if(r.mes) mesDe(r.mes).rent += Number(r.valor) || 0; });
+  var lista = Object.keys(meses).sort();
+  var saldo = Number(inv.valor) || 0, fator = 1, totalRent = 0;
+  lista.forEach(function(m){
+    if(m > ate) return;
+    var x = porMes[m];
+    if(!de || m >= de){
+      var base = saldo + (x.ap - x.re) / 2;
+      if(base > 0) fator *= 1 + x.rent / base;
+      totalRent += x.rent;
+    }
+    saldo += x.ap - x.re + x.rent;
+  });
+  return { valor: totalRent, pct: (fator - 1) * 100 };
+}
+
+// ================================================================
+// COMPARAÇÃO COM O CDI (30/11/2026)
+// ================================================================
+// CDI mensal da série 4391 do Banco Central (CDI acumulado no mês, % a.m.),
+// API pública com CORS aberto; o pedido não leva dado nenhum do usuário.
+// Cache de 12 h no aparelho. O mês corrente vem parcial, então a comparação
+// vai até o último mês FECHADO que o ativo tem rentabilidade lançada.
+// Cada ativo escolhe (campo inv.cdiBase, no Editar ativo):
+//   'bruto'   -> rentabilidade lançada antes do IR, compara com o CDI bruto;
+//   'liquido' -> lançada já líquida (FGTS, cofrinhos), compara com o CDI
+//                menos o IR da tabela regressiva pelo tempo desde a data de
+//                início do ativo (22,5% até 180 dias ... 15% acima de 720);
+//   'nao'     -> não compara.
+var _invCdi = null, _invCdiBuscando = false;
+var INV_CDI_CHAVE = 'finApp_cdiMensal';
+function _invCdiCarregar(){
+  if(_invCdi || _invCdiBuscando) return;
+  try {
+    var c = JSON.parse(localStorage.getItem(INV_CDI_CHAVE) || 'null');
+    if(c && c.dados){ _invCdi = c.dados; if(Date.now() - (c.em || 0) < 12 * 3600e3) return; }
+  } catch(e){}
+  if(typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  _invCdiBuscando = true;
+  fetch('https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/01/2018')
+    .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(lista){
+      var d = {};
+      (lista || []).forEach(function(x){
+        var p = String(x.data || '').split('/'); var v = parseFloat(x.valor);
+        if(p.length === 3 && !isNaN(v)) d[p[2] + '-' + p[1]] = v;
+      });
+      if(!Object.keys(d).length) return;
+      _invCdi = d;
+      try { localStorage.setItem(INV_CDI_CHAVE, JSON.stringify({ em: Date.now(), dados: d })); } catch(e){}
+      if(document.getElementById('invDynamicArea')) renderInvest();
+      if(_invAtivoSel && typeof _invRenderPanel === 'function') _invRenderPanel();
+    })
+    .catch(function(e){ console.warn('[investimentos] CDI indisponível', e); })
+    .then(function(){ _invCdiBuscando = false; });
+}
+function _invAliqIR(dias){ return dias <= 180 ? .225 : dias <= 360 ? .20 : dias <= 720 ? .175 : .15; }
+function _invVsCdi(inv){
+  var base = inv.cdiBase || 'bruto';
+  if(base === 'nao' || !_invCdi) return null;
+  var p = _invPeriodo();
+  var hoje = typeof hojeStr === 'function' ? hojeStr() : new Date().toISOString().slice(0, 10);
+  var mesAtual = hoje.slice(0, 7);
+  var meses = (inv.rentabilidade || []).map(function(r){ return r.mes; })
+    .filter(function(m){ return m && (!p.de || m >= p.de) && m <= p.ate && m < mesAtual && _invCdi[m] != null; })
+    .sort();
+  if(!meses.length) return null;
+  var ini = meses[0], fim = meses[meses.length - 1];
+  var r = _invTwr(inv, ini, fim);
+  var f = 1;
+  for(var m = ini; m <= fim; m = _invAddMes(m, 1)) f *= 1 + (_invCdi[m] || 0) / 100;
+  var cdi = (f - 1) * 100, aliq = 0;
+  if(base === 'liquido'){
+    var dIni = inv.data ? new Date(inv.data + 'T12:00:00') : new Date(ini + '-01T12:00:00');
+    var pf = fim.split('-').map(Number), dFim = new Date(pf[0], pf[1], 0, 12);
+    aliq = _invAliqIR(Math.round((dFim - dIni) / 864e5));
+    cdi *= 1 - aliq;
   }
-  var totalRent = rents.reduce(function(s, r){ return s + Number(r.valor||0); }, 0);
-  var base = Number(inv.valor) || 1;
-  return { valor: totalRent, pct: base ? totalRent / base * 100 : 0 };
+  return { pct: r.pct, cdi: cdi, rel: cdi > 0 ? r.pct / cdi * 100 : null, ini: ini, fim: fim, liquido: base === 'liquido', aliq: aliq };
+}
+function _invVsCdiCurto(v){
+  if(!v || v.rel == null) return '';
+  return Math.round(v.rel) + '% do CDI' + (v.liquido ? ' líq.' : '');
+}
+function _invVsCdiLongo(v){
+  if(!v) return '';
+  return 'CDI ' + (v.liquido ? 'líquido (IR ' + String(v.aliq * 100).replace('.', ',') + '%)' : 'bruto') + ' ' +
+    _invFmtMes(v.ini) + (v.fim !== v.ini ? '–' + _invFmtMes(v.fim) : '') + ': ' + v.cdi.toFixed(2).replace('.', ',') + '%' +
+    ' · ativo ' + v.pct.toFixed(2).replace('.', ',') + '%' + (v.rel != null ? ' = <b>' + Math.round(v.rel) + '% do CDI</b>' : '');
 }
 
 // ================================================================
 // RENDER PRINCIPAL
 // ================================================================
 window.renderInvest = function(){
+  _invCdiCarregar();
   var invTipoSel = document.getElementById('invTipo');
   if(invTipoSel){
     invTipoSel.innerHTML = '';
@@ -296,9 +406,9 @@ window.renderInvest = function(){
       '<button class="inv-af-pill' + (_invAcumPer === 'custom' ? ' on' : '') + '" onclick="invSetAcumPer(\'custom\',event)">Personalizado</button>' +
     '</div>' +
     '<div class="inv-af-inputs' + (_invAcumPer === 'custom' ? ' show' : '') + '" id="invAfCustomInputs">' +
-      '<input type="month" id="invAfDe" class="inv-ii" style="max-width:130px" oninput="renderInvest()">' +
+      '<input type="month" id="invAfDe" class="inv-ii" style="max-width:130px" value="' + _invAfDe + '" onchange="invSetAcumMes(\'de\',this.value)">' +
       '<span style="color:var(--tx3);font-size:.8em">até</span>' +
-      '<input type="month" id="invAfAte" class="inv-ii" style="max-width:130px" oninput="renderInvest()">' +
+      '<input type="month" id="invAfAte" class="inv-ii" style="max-width:130px" value="' + _invAfAte + '" onchange="invSetAcumMes(\'ate\',this.value)">' +
     '</div>' +
   '</div>';
 
@@ -341,7 +451,9 @@ function _invBuildLista(invs, ma){
                  movNet < 0 ? '<span style="color:var(--dn2)">−' + _invFmt(-movNet) + '</span>' :
                  '<span style="color:var(--tx3)">—</span>';
     var raStr = ra.valor ? (ra.valor > 0 ? '+' : '') + _invFmt(ra.valor) : '—';
-    var raPctStr = ra.valor ? (ra.pct > 0 ? '+' : '') + ra.pct.toFixed(1) + '% acum.' : '';
+    var raPctStr = ra.valor ? (ra.pct > 0 ? '+' : '') + ra.pct.toFixed(1).replace('.', ',') + '% acum.' : '';
+    var vsCdi = _invVsCdiCurto(_invVsCdi(inv));
+    if(vsCdi) raPctStr += '<span class="inv-vs-cdi">' + vsCdi + '</span>';
     var rentStr = c.rent ? (c.rent > 0 ? '+' : '') + _invFmt(c.rent) : '—';
     var idEsc = (inv.id || '').replace(/'/g, "\\'");
 
@@ -429,7 +541,7 @@ function _invBuildDetalhe(invs, ma){
         '<div style="text-align:right;flex-shrink:0"><div style="font-size:1em;font-weight:800;color:var(--ok);font-variant-numeric:tabular-nums">' + _invFmt(c.fechamento) + '</div><div style="font-size:.62em;color:var(--tx3);margin-top:2px">saldo fechamento</div></div>' +
       '</div>' +
       '<div class="inv-card2-body">' +
-        '<div class="inv-card2-row"><span class="cl">Rent. Acumulada</span><span class="cr" style="color:var(--pri2)">' + (ra.valor ? (ra.valor > 0 ? '+' : '') + _invFmt(ra.valor) : '—') + '<small style="color:var(--tx3);font-weight:400"> ' + (ra.pct ? (ra.pct > 0 ? '+' : '') + ra.pct.toFixed(1) + '%' : '') + '</small></span></div>' +
+        '<div class="inv-card2-row"><span class="cl">Rent. Acumulada</span><span class="cr" style="color:var(--pri2)">' + (ra.valor ? (ra.valor > 0 ? '+' : '') + _invFmt(ra.valor) : '—') + '<small style="color:var(--tx3);font-weight:400"> ' + (ra.pct ? (ra.pct > 0 ? '+' : '') + ra.pct.toFixed(1).replace('.', ',') + '%' : '') + '</small></span></div>' +
         '<div class="inv-card2-row"><span class="cl">Rent. ' + _invFmtMes(ma) + '</span><span class="cr" style="color:' + rentCls + '">' + (c.rent ? (c.rent > 0 ? '+' : '') + _invFmt(c.rent) : '—') + '</span></div>' +
         '<div class="inv-card2-row"><span class="cl">Aporte / Resgate</span><span class="cr" style="color:' + (movNet > 0 ? 'var(--ok)' : movNet < 0 ? 'var(--dn2)' : 'var(--tx3)') + '">' + (movNet ? (movNet > 0 ? '+' : '−') + _invFmt(Math.abs(movNet)) : '—') + '</span></div>' +
         '<div class="inv-card2-row"><span class="cl">Saldo Inicial</span><span class="cr" style="color:var(--tx2)">' + _invFmt(c.saldoInicial) + '</span></div>' +
@@ -498,56 +610,143 @@ function _invRenderPanel(){
   var riMes = document.getElementById('invFiRMes');
   if(riMes) riMes.value = _invPMesSel;
   var miData = document.getElementById('invFiMData');
-  if(miData) miData.value = _invPMesSel + '-10';
+  if(miData){
+    var hojeP = typeof hojeStr === 'function' ? hojeStr() : new Date().toISOString().slice(0, 10);
+    // Mantém a data que o usuário escolheu se ela é do mês aberto.
+    if(_invGetMesDe(miData.value) !== _invPMesSel) miData.value = hojeP.slice(0, 7) === _invPMesSel ? hojeP : _invPMesSel + '-10';
+  }
 
   document.getElementById('invPKpis').innerHTML =
     '<div class="inv-pk"><span class="inv-pkl"><span class="dot" style="background:var(--ok)"></span>Saldo Fechamento</span><div class="inv-pk-val" style="color:var(--ok)">' + _invFmt(c.fechamento) + '</div></div>' +
     '<div class="inv-pk"><span class="inv-pkl"><span class="dot" style="background:' + (c.rent >= 0 ? 'var(--ok)' : 'var(--dn2)') + '"></span>Rent. Mês</span><div class="inv-pk-val" style="color:' + rentCls + '">' + (c.rent ? (c.rent > 0 ? '+' : '') + _invFmt(c.rent) : '—') + '</div></div>' +
-    '<div class="inv-pk"><span class="inv-pkl"><span class="dot" style="background:var(--pri2)"></span>Rent. Acumulada</span><div class="inv-pk-val" style="color:var(--pri2)">' + (ra.valor ? (ra.valor > 0 ? '+' : '') + _invFmt(ra.valor) : '—') + '</div><div style="font-size:.6em;color:var(--tx3);margin-top:2px">' + (ra.pct ? (ra.pct > 0 ? '+' : '') + ra.pct.toFixed(1) + '% total' : '') + '</div></div>';
+    '<div class="inv-pk"><span class="inv-pkl"><span class="dot" style="background:var(--pri2)"></span>Rent. Acumulada</span><div class="inv-pk-val" style="color:var(--pri2)">' + (ra.valor ? (ra.valor > 0 ? '+' : '') + _invFmt(ra.valor) : '—') + '</div><div style="font-size:.6em;color:var(--tx3);margin-top:2px">' + (ra.pct ? (ra.pct > 0 ? '+' : '') + ra.pct.toFixed(1).replace('.', ',') + '% total' : '') + '</div></div>';
+  var vsTxt = _invVsCdiLongo(_invVsCdi(inv));
+  if(vsTxt) document.getElementById('invPKpis').innerHTML += '<div class="inv-vs-cdi-linha">' + vsTxt + '</div>';
 
-  // aba rent
-  var rents = (inv.rentabilidade || []).slice().sort(function(a, b){ return b.mes.localeCompare(a.mes); });
-  var rmv = rents.find(function(r){ return r.mes === _invPMesSel; });
   var idEsc = (inv.id || '').replace(/'/g, "\\'");
+  var linhas = _invLinhasMes(inv);
+  var doMes = linhas.filter(function(l){ return l.mes === _invPMesSel; })[0];
 
+  // ── rendimento do mês ──
+  var rmv = (inv.rentabilidade || []).find(function(r){ return r.mes === _invPMesSel; });
+  var rv = rmv ? Number(rmv.valor) || 0 : 0;
   document.getElementById('invRentMesInfo').innerHTML = rmv
-    ? '<div class="inv-hi hl"><div class="inv-hi-left"><span class="inv-hi-mes">' + _invFmtMes(_invPMesSel) + '</span><span class="inv-chip inv-chip-a">mês selecionado</span></div><span class="inv-hi-val" style="color:' + (rmv.valor >= 0 ? 'var(--ok)' : 'var(--dn2)') + '">' + (rmv.valor > 0 ? '+' : '') + _invFmt(rmv.valor) + '</span><button class="inv-hi-del" onclick="invDelRent(\'' + idEsc + '\',\'' + rmv.mes + '\')">&#10005;</button></div>'
-    : '<div class="inv-hi-empty">Nenhuma rentabilidade em ' + _invFmtMesFull(_invPMesSel) + '</div>';
-
-  var restRents = rents.filter(function(r){ return r.mes !== _invPMesSel; });
-  document.getElementById('invRentHist').innerHTML = restRents.length
-    ? '<span class="inv-hist-sec-lbl">Histórico completo</span>' + restRents.map(function(r){
-        var rv = Number(r.valor) || 0;
-        return '<div class="inv-hi"><div class="inv-hi-left"><span class="inv-hi-mes">' + _invFmtMes(r.mes) + '</span><span class="inv-chip ' + (rv >= 0 ? 'inv-chip-a' : 'inv-chip-n') + '">Rentabilidade</span></div>' +
-          '<span class="inv-hi-val" style="color:' + (rv >= 0 ? 'var(--ok)' : 'var(--dn2)') + '">' + (rv > 0 ? '+' : '') + _invFmt(rv) + '</span>' +
-          '<button class="inv-hi-del" onclick="invDelRent(\'' + idEsc + '\',\'' + r.mes + '\')">&#10005;</button></div>';
-      }).join('')
+    ? '<div class="inv-lm-atual"><span>Lan&ccedil;ado: <b style="color:' + (rv >= 0 ? 'var(--ok)' : 'var(--dn2)') + '">' + (rv > 0 ? '+' : '') + _invFmt(rv) + '</b>' +
+        (doMes && doMes.pct != null ? ' <small>(' + _invPct(doMes.pct) + ' no m&ecirc;s)</small>' : '') + '</span>' +
+        '<button type="button" class="inv-lm-link danger" onclick="invDelRent(\'' + idEsc + '\',\'' + rmv.mes + '\')">Excluir</button></div>' +
+      '<div class="inv-lm-dica">Para corrigir, lance o valor certo: ele substitui o atual.</div>'
     : '';
+  var vEl = document.getElementById('invFiRVal'); if(vEl) vEl.placeholder = rmv ? 'R$ novo valor' : 'R$ rendimento';
 
-  // aba mov
-  var movs = (inv.movimentacoes || []).slice().sort(function(a, b){ return b.data.localeCompare(a.data); });
-  var movsMes = movs.filter(function(m){ return _invGetMesDe(m.data) === _invPMesSel; });
-  var movsRest = movs.filter(function(m){ return _invGetMesDe(m.data) !== _invPMesSel; });
-
-  function movHtml(m){
-    var mv = Number(m.valor) || 0;
+  // ── aporte / resgate do mês ──
+  var movsMes = (inv.movimentacoes || []).filter(function(m){ return _invGetMesDe(m.data) === _invPMesSel; })
+    .sort(function(a, b){ return (a.data || '').localeCompare(b.data || ''); });
+  document.getElementById('invMovMesInfo').innerHTML = movsMes.map(function(m){
+    var mv = Number(m.valor) || 0, ap = m.tipo === 'aporte';
     var movIdEsc = (m.id || '').replace(/'/g, "\\'");
-    return '<div class="inv-hi" style="border:1px solid rgba(' + (m.tipo === 'aporte' ? '0,184,148' : '214,48,49') + ',.15)">' +
-      '<div class="inv-hi-left"><span class="inv-hi-mes">' + (typeof fmtD === 'function' ? fmtD(m.data) : m.data) + '</span>' +
-      '<span class="inv-chip ' + (m.tipo === 'aporte' ? 'inv-chip-p' : 'inv-chip-n') + '">' + m.tipo + '</span>' +
-      (m.obs ? '<span class="inv-hi-obs">' + m.obs + '</span>' : '') + '</div>' +
-      '<span class="inv-hi-val" style="color:' + (m.tipo === 'aporte' ? 'var(--ok)' : 'var(--dn2)') + '">' + (m.tipo === 'aporte' ? '+' : '−') + _invFmt(mv) + '</span>' +
-      '<button class="inv-hi-del" onclick="invDelMovById(\'' + idEsc + '\',\'' + movIdEsc + '\')">&#10005;</button></div>';
+    return '<div class="inv-lm-mov"><span class="inv-lm-mov-d">' + (typeof fmtD === 'function' ? fmtD(m.data) : m.data) + '</span>' +
+      '<span class="inv-lm-mov-t">' + (ap ? 'Aporte' : 'Resgate') + (m.obs ? ' &middot; ' + m.obs : '') + '</span>' +
+      '<b style="color:' + (ap ? 'var(--ok)' : 'var(--dn2)') + '">' + (ap ? '+' : '&minus;') + _invFmt(mv) + '</b>' +
+      '<button type="button" class="inv-lm-link danger" onclick="invDelMovById(\'' + idEsc + '\',\'' + movIdEsc + '\')">Excluir</button></div>';
+  }).join('');
+
+  // ── falta lançar ──
+  var faltam = _invMesesSemRent(inv, linhas);
+  var fEl = document.getElementById('invPFalta');
+  if(fEl){
+    if(faltam.length){
+      var outro = faltam.filter(function(m){ return m !== _invPMesSel; });
+      fEl.innerHTML = faltam.indexOf(_invPMesSel) >= 0
+        ? '<span class="inv-falta-txt">Rendimento de ' + _invFmtMes(_invPMesSel) + ' ainda n&atilde;o lan&ccedil;ado' + (outro.length ? ' &middot; ' : '') + '</span>' +
+          (outro.length ? '<button type="button" class="inv-falta-btn" onclick="invIrMes(\'' + outro[0] + '\')">tamb&eacute;m falta ' + _invFmtMes(outro[0]) + (outro.length > 1 ? ' e mais ' + (outro.length - 1) : '') + '</button>' : '')
+        : '<button type="button" class="inv-falta-btn" onclick="invIrMes(\'' + faltam[0] + '\')">Falta lan&ccedil;ar: ' + _invFmtMes(faltam[0]) + (faltam.length > 1 ? ' e mais ' + (faltam.length - 1) : '') + '</button>';
+      fEl.style.display = '';
+    } else {
+      fEl.innerHTML = ''; fEl.style.display = 'none';
+    }
   }
 
-  document.getElementById('invMovMesInfo').innerHTML = movsMes.length
-    ? '<span class="inv-hist-sec-lbl">' + _invFmtMesFull(_invPMesSel) + '</span>' + movsMes.map(movHtml).join('')
-    : '<div class="inv-hi-empty">Nenhuma movimentação em ' + _invFmtMesFull(_invPMesSel) + '</div>';
-
-  document.getElementById('invMovHist').innerHTML = movsRest.length
-    ? '<span class="inv-hist-sec-lbl">Histórico</span>' + movsRest.map(movHtml).join('')
-    : '';
+  // ── extrato mês a mês, por ano ──
+  var anoSel = _invPMesSel.slice(0, 4), anos = {};
+  linhas.forEach(function(l){ var a = l.mes.slice(0, 4); (anos[a] = anos[a] || []).push(l); });
+  var listaAnos = Object.keys(anos).sort().reverse();
+  var h = '<div class="inv-ext-tit">Extrato do ativo</div>';
+  listaAnos.forEach(function(a){
+    var ls = anos[a], rend = 0, fator = 1;
+    ls.forEach(function(l){ rend += l.rent; if(l.pct != null) fator *= 1 + l.pct / 100; });
+    var aberto = _invExtAberto[a] != null ? _invExtAberto[a] : (a === anoSel);
+    h += '<div class="inv-ext-ano">' +
+      '<button type="button" class="inv-ext-anohd" aria-expanded="' + aberto + '" onclick="invExtAno(\'' + a + '\')">' +
+        '<span class="inv-ext-anon">' + a + '</span>' +
+        '<span class="inv-ext-anor">rendeu <b>' + _invFmt(rend) + '</b> &middot; ' + _invPct((fator - 1) * 100) + ' no ano</span>' +
+        '<span class="inv-ext-seta">' + (aberto ? '&#9662;' : '&#9656;') + '</span>' +
+      '</button>';
+    if(aberto){
+      h += '<div class="inv-ext-tab" role="table"><div class="inv-ext-row inv-ext-hd" role="row"><span>M&ecirc;s</span><span>Mov.</span><span>Rendimento</span><span>%</span><span>Saldo</span></div>';
+      ls.slice().reverse().forEach(function(l){
+        var mov = l.ap - l.re;
+        h += '<div class="inv-ext-row' + (l.mes === _invPMesSel ? ' sel' : '') + (l.temRent ? '' : ' falta') + '" role="row" onclick="invIrMes(\'' + l.mes + '\')">' +
+          '<span>' + INV_MESES_ABR[+l.mes.slice(5) - 1] + '</span>' +
+          '<span class="' + (mov > 0 ? 'pos' : mov < 0 ? 'neg' : 'nada') + '">' + (mov ? (mov > 0 ? '+' : '&minus;') + _invFmtCurto(Math.abs(mov)) : '&mdash;') + '</span>' +
+          '<span class="' + (l.temRent ? (l.rent >= 0 ? 'pos' : 'neg') : 'nada') + '">' + (l.temRent ? (l.rent > 0 ? '+' : '') + _invFmtCurto(l.rent) : 'falta') + '</span>' +
+          '<span class="nada">' + (l.pct != null && l.temRent ? _invPct(l.pct) : '') + '</span>' +
+          '<span>' + _invFmtCurto(l.fech) + '</span></div>';
+      });
+      h += '</div>';
+    }
+    h += '</div>';
+  });
+  document.getElementById('invExtrato').innerHTML = linhas.length ? h : '';
 }
+
+// Uma linha por mês, do mês de início do ativo até o mês atual (ou o último
+// com dado, se for depois): saldo inicial, aportes, resgates, rendimento,
+// taxa do mês (mesma regra do acumulado) e saldo final.
+var _invExtAberto = {};
+function _invLinhasMes(inv){
+  var porMes = {};
+  function x(m){ return porMes[m] || (porMes[m] = { ap: 0, re: 0, rent: 0, temRent: false }); }
+  (inv.movimentacoes || []).forEach(function(m){ var mm = _invGetMesDe(m.data); if(!mm) return; var v = Number(m.valor) || 0; if(m.tipo === 'resgate') x(mm).re += v; else x(mm).ap += v; });
+  (inv.rentabilidade || []).forEach(function(r){ if(!r.mes) return; x(r.mes).rent += Number(r.valor) || 0; x(r.mes).temRent = true; });
+  var chaves = Object.keys(porMes).sort();
+  var hoje = (typeof hojeStr === 'function' ? hojeStr() : new Date().toISOString()).slice(0, 7);
+  var ini = _invGetMesDe(inv.data) || chaves[0] || hoje;
+  // Ativo criado no fim do mês (ex.: 30/04) com o 1º rendimento no mês
+  // seguinte: começa no mês do primeiro dado, para não mostrar um mês vazio.
+  if(chaves.length && chaves[0] > ini) ini = chaves[0];
+  var fim = chaves.length && chaves[chaves.length - 1] > hoje ? chaves[chaves.length - 1] : hoje;
+  if(ini > fim) return [];
+  var saldo = Number(inv.valor) || 0, out = [];
+  // movimentos/rendimentos anteriores ao início entram no saldo inicial
+  chaves.forEach(function(m){ if(m < ini){ var d = porMes[m]; saldo += d.ap - d.re + d.rent; } });
+  for(var m = ini; m <= fim; m = _invAddMes(m, 1)){
+    var d = porMes[m] || { ap: 0, re: 0, rent: 0, temRent: false };
+    var base = saldo + (d.ap - d.re) / 2;
+    var fech = saldo + d.ap - d.re + d.rent;
+    out.push({ mes: m, si: saldo, ap: d.ap, re: d.re, rent: d.rent, temRent: d.temRent, pct: base > 0 ? d.rent / base * 100 : null, fech: fech });
+    saldo = fech;
+  }
+  return out;
+}
+// Meses sem rendimento lançado entre o início e o mês atual, mais antigo primeiro.
+function _invMesesSemRent(inv, linhas){
+  var hoje = (typeof hojeStr === 'function' ? hojeStr() : new Date().toISOString()).slice(0, 7);
+  return (linhas || _invLinhasMes(inv)).filter(function(l){ return !l.temRent && l.mes <= hoje && l.si + l.ap - l.re > 0; })
+    .map(function(l){ return l.mes; });
+}
+function _invPct(p){ return (p > 0 ? '+' : '') + p.toFixed(2).replace('.', ',') + '%'; }
+function _invFmtCurto(v){ return (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+window.invIrMes = function(m){
+  _invPMesSel = m;
+  _invRenderPanel();
+  var b = document.querySelector('#invOverlay .inv-panel-body'); if(b) b.scrollTop = 0;
+};
+window.invExtAno = function(a){
+  var anoSel = (_invPMesSel || '').slice(0, 4);
+  var aberto = _invExtAberto[a] != null ? _invExtAberto[a] : (a === anoSel);
+  _invExtAberto[a] = !aberto;
+  _invRenderPanel();
+};
 
 // ================================================================
 // RENTABILIDADE (panel)
@@ -601,7 +800,13 @@ window.invAddRent = function(){
   var vEl = document.getElementById('invFiRVal'); if(vEl) vEl.value = '';
   var sEl = document.getElementById('invFiRSaldo'); if(sEl) sEl.value = '';
   var cEl = document.getElementById('invFiRCalc'); if(cEl) cEl.style.display = 'none';
+  // Próximo mês ainda sem rendimento: o painel já vai para ele, para lançar
+  // meses atrasados em sequência.
+  var prox = _invMesesSemRent(_invAtivoSel).filter(function(m){ return m > mes; })[0];
+  if(prox) _invPMesSel = prox;
+  if(typeof toast === 'function') toast('Rendimento de ' + _invFmtMes(mes) + ' salvo' + (prox ? '. Agora: ' + _invFmtMes(prox) + '.' : '.'), 'success');
   _invRenderPanel(); renderInvest();
+  if(prox && vEl) setTimeout(function(){ try { (_invRModo === 'saldo' ? sEl : vEl).focus(); } catch(e){} }, 60);
 };
 window.invDelRent = function(invId, mes){
   if(!confirm('Remover rentabilidade de ' + _invFmtMes(mes) + '?')) return;
@@ -733,6 +938,7 @@ window.invEditarAtivo = function(){
   var vEl = document.getElementById('invNaValor'); if(vEl) vEl.value = Number(inv.valor||0).toFixed(2).replace('.',',');
   var dEl = document.getElementById('invNaData'); if(dEl) dEl.value = inv.data || inv.dataInicio || '';
   var oEl = document.getElementById('invNaObs'); if(oEl) oEl.value = inv.obs || '';
+  var cEl = document.getElementById('invNaCdi'); if(cEl) cEl.value = inv.cdiBase || 'bruto';
   var eEl = document.getElementById('invNaEditId'); if(eEl) eEl.value = inv.id || '';
   var tit = document.getElementById('invModalNovoTitle'); if(tit) tit.textContent = '✏️ Editar Ativo';
   var btn = document.getElementById('invNaSalvarBtn'); if(btn) btn.textContent = 'Salvar alterações';
@@ -768,6 +974,7 @@ window.invOpenNovoAtivo = function(){
   var vEl = document.getElementById('invNaValor'); if(vEl) vEl.value = '';
   var dEl = document.getElementById('invNaData'); if(dEl) dEl.value = typeof hojeStr === 'function' ? hojeStr() : '';
   var oEl = document.getElementById('invNaObs'); if(oEl) oEl.value = '';
+  var cEl = document.getElementById('invNaCdi'); if(cEl) cEl.value = 'bruto';
   var eEl = document.getElementById('invNaEditId'); if(eEl) eEl.value = '';
   var tit = document.getElementById('invModalNovoTitle'); if(tit) tit.textContent = '＋ Novo Ativo';
   var btn = document.getElementById('invNaSalvarBtn'); if(btn) btn.textContent = 'Adicionar ativo';
@@ -784,13 +991,14 @@ window.invSalvarNovoAtivo = function(){
   var data = (document.getElementById('invNaData') || {}).value || '';
   var obs = ((document.getElementById('invNaObs') || {}).value || '').trim();
   var editId = (document.getElementById('invNaEditId') || {}).value || '';
+  var cdiBase = (document.getElementById('invNaCdi') || {}).value || 'bruto';
   if(!nome || isNaN(val)) return alert('Preencha nome e valor inicial.');
   if(!Array.isArray(S.investimentos)) S.investimentos = [];
   if(editId){
     var inv = S.investimentos.find(function(x){ return x.id === editId; });
-    if(inv){ inv.nome = nome; inv.tipo = tipo; inv.valor = val; inv.data = data; inv.obs = obs; }
+    if(inv){ inv.nome = nome; inv.tipo = tipo; inv.valor = val; inv.data = data; inv.obs = obs; inv.cdiBase = cdiBase; }
   } else {
-    S.investimentos.push({ id: typeof uid === 'function' ? uid() : 'i' + Date.now(), nome: nome, tipo: tipo, valor: val, data: data, obs: obs, rentabilidade: [], movimentacoes: [] });
+    S.investimentos.push({ id: typeof uid === 'function' ? uid() : 'i' + Date.now(), nome: nome, tipo: tipo, valor: val, data: data, obs: obs, cdiBase: cdiBase, rentabilidade: [], movimentacoes: [] });
   }
   salvar();
   invCloseNovoAtivo();
@@ -810,6 +1018,10 @@ window.invGoToday = function(){
 };
 window.invSetVista = function(v){
   _invVistaAtual = v;
+  renderInvest();
+};
+window.invSetAcumMes = function(qual, v){
+  if(qual === 'de') _invAfDe = v || ''; else _invAfAte = v || '';
   renderInvest();
 };
 window.invSetAcumPer = function(p, e){

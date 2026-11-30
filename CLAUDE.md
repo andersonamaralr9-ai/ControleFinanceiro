@@ -240,6 +240,37 @@ junto.
 **Investimentos** são calculados mês a mês: saldo inicial (tudo antes do
 mês) → aportes/resgates/rentabilidade do mês → fechamento.
 
+**Rentabilidade acumulada** (`_invCalcRentAcum`, corrigida em 30/11/2026):
+R$ = soma dos rendimentos do período; % = juros compostos mês a mês, com a
+taxa do mês = rendimento / (saldo inicial + metade do aporte líquido do mês)
+(Dietz modificado). Até então o % era rendimento total ÷ saldo inicial do
+ativo, o que inflava quem recebe aportes (FGTS SiDi 12,1% em vez de 2,5%) e
+encolhia quem tem resgates. O período "Personalizado" também nunca
+funcionou: o `renderInvest` recria os campos antes de calcular; os meses
+agora ficam em `_invAfDe`/`_invAfAte`. investimentos.js v=16 a v=19 queimados.
+
+**Comparação com o CDI** (`_invVsCdi`, 30/11/2026): CDI mensal da série 4391
+do Banco Central (`api.bcb.gov.br`, CORS aberto, sem dado do usuário),
+cache de 12 h em `localStorage` (`finApp_cdiMensal`). Compara o % composto
+do ativo com o CDI composto nos mesmos meses, até o último mês **fechado**
+com rentabilidade lançada (o mês corrente do BCB vem parcial). Cada ativo
+tem `cdiBase`: `bruto` (padrão), `liquido` (rentabilidade lançada já sem IR,
+como FGTS e cofrinhos: o CDI perde o IR regressivo pelo tempo desde
+`inv.data`) ou `nao`. Escolha no "Editar ativo"; aparece como "% do CDI" na
+lista e numa linha abaixo dos indicadores no detalhe.
+
+**Painel do ativo por mês** (30/11/2026): sem as abas Rentabilidade /
+Movimentações. No topo do corpo: navegação de mês, aviso "Falta lançar"
+(`_invMesesSemRent`: meses do início até o atual sem rendimento e com
+saldo) e um bloco com rendimento (valor ou saldo no fim do mês; lançar de
+novo substitui) + aporte/resgate do mês. Embaixo, extrato mês a mês
+(`_invLinhasMes`: saldo inicial, mov., rendimento, % do mês, saldo final)
+agrupado por ano, só o ano do mês aberto expandido (`_invExtAberto`);
+tocar numa linha abre o mês (`invIrMes`). Salvar rendimento pula para o
+próximo mês sem rendimento. Os ids `invFiR*`/`invFiM*` continuam: o
+`investimentos-integra.js` lê `invFiM*` ao gerar o lançamento do aporte.
+investimentos.js v=21 queimado; app.css v=51 e v=53 queimados.
+
 ---
 
 ## Pendências conhecidas

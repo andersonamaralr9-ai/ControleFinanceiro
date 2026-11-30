@@ -2307,3 +2307,48 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
 #modalNovoLanc .lr{gap:12px;}
 .lr-palpite{font-size:.75em;color:var(--tx3);margin:0 0 6px;line-height:1.35;}
 .lr-palpite b{color:var(--tx);font-weight:600;}
+
+/* Investimentos: comparação com o CDI (nov/2026) */
+.inv-vs-cdi{display:block;margin-top:2px;color:var(--tx3);font-size:.95em;white-space:nowrap;}
+.inv-vs-cdi-linha{grid-column:1/-1;font-size:.72em;color:var(--tx3);line-height:1.4;padding:2px 2px 0;font-variant-numeric:tabular-nums;}
+.inv-vs-cdi-linha b{color:var(--tx);font-weight:600;}
+
+/* Investimentos: painel por mês + extrato (30/11/2026) */
+#invOverlay .inv-panel-body .inv-pmn{padding:2px 0 8px;}
+.inv-falta{margin:0 0 10px;font-size:.78em;color:var(--tx3);display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
+.inv-falta-btn{background:none;border:1px dashed var(--bg4);color:var(--tx2);border-radius:var(--rad-sm);padding:4px 10px;font:inherit;cursor:pointer;}
+.inv-falta-btn:hover{border-color:var(--pri);color:var(--tx);}
+.inv-lm{background:var(--bg3);border:1px solid var(--bg4);border-radius:var(--rad-md);padding:12px;display:flex;flex-direction:column;gap:14px;margin-bottom:16px;}
+.inv-lm-sec{display:flex;flex-direction:column;gap:8px;}
+.inv-lm-sec + .inv-lm-sec{border-top:1px solid var(--bg4);padding-top:12px;}
+.inv-lm-tit{font-size:.68em;text-transform:uppercase;letter-spacing:1px;font-weight:700;color:var(--tx3);}
+.inv-lm-atual{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85em;color:var(--tx2);font-variant-numeric:tabular-nums;}
+.inv-lm-atual small{color:var(--tx3);}
+.inv-lm-dica{font-size:.72em;color:var(--tx3);margin-top:-4px;}
+.inv-lm-link{background:none;border:0;padding:4px 2px;font:inherit;font-size:.9em;color:var(--tx3);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+.inv-lm-link.danger:hover{color:var(--dn2);}
+.inv-lm-mov{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;font-size:.82em;color:var(--tx2);font-variant-numeric:tabular-nums;}
+.inv-lm-mov-d{color:var(--tx3);}
+.inv-lm-mov-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.inv-lm .inv-rmodo{margin:0;}
+.inv-lm #invFiMTipo{flex:0 0 auto;min-width:96px;max-width:110px;}
+.inv-lm #invFiMData{flex:0 1 140px;min-width:120px;}
+.inv-ext-tit{font-size:.68em;text-transform:uppercase;letter-spacing:1px;font-weight:700;color:var(--tx3);margin:0 0 6px;}
+.inv-ext-ano{border:1px solid var(--bg4);border-radius:var(--rad-md);margin-bottom:8px;overflow:hidden;}
+.inv-ext-anohd{width:100%;display:flex;align-items:baseline;gap:10px;background:var(--bg3);border:0;padding:10px 12px;color:var(--tx);font:inherit;cursor:pointer;text-align:left;min-height:44px;}
+.inv-ext-anon{font-weight:700;}
+.inv-ext-anor{flex:1;font-size:.78em;color:var(--tx3);font-variant-numeric:tabular-nums;}
+.inv-ext-anor b{color:var(--tx2);font-weight:600;}
+.inv-ext-seta{color:var(--tx3);}
+.inv-ext-row{display:grid;grid-template-columns:2.6em 1fr 1fr 4.2em 1.15fr;gap:6px;padding:8px 12px;font-size:.8em;font-variant-numeric:tabular-nums;align-items:center;}
+.inv-ext-row > span:not(:first-child){text-align:right;white-space:nowrap;}
+.inv-ext-row:not(.inv-ext-hd){border-top:1px solid var(--bg4);cursor:pointer;}
+.inv-ext-row:not(.inv-ext-hd):hover{background:var(--bg3);}
+.inv-ext-row.sel{background:var(--bg3);box-shadow:inset 3px 0 0 var(--pri);}
+.inv-ext-hd{font-size:.68em;text-transform:uppercase;letter-spacing:.6px;color:var(--tx3);font-weight:700;padding-top:6px;padding-bottom:6px;}
+.inv-ext-row .pos{color:var(--ok);} .inv-ext-row .neg{color:var(--dn2);} .inv-ext-row .nada{color:var(--tx3);}
+.inv-ext-row.falta > span:nth-child(3){font-style:italic;}
+@media(max-width:480px){
+  .inv-ext-row{grid-template-columns:2.4em 1fr 1fr 1.15fr;}
+  .inv-ext-row > span:nth-child(4){display:none;}
+}
