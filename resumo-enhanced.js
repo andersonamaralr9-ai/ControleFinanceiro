@@ -85,8 +85,10 @@ window.renderResumo = function() {
   var fPC = {};
   fI.forEach(function(i) { var n = i.cartao || 'Sem cart\u00e3o'; fPC[n] = (fPC[n] || 0) + (Number(i.valor) || 0); });
 
-  var cA = S.contratos.filter(function(c) { return !c.encerradoEm; }).length, cR = 0, cD = 0;
-  E.forEach(function(e) { if (e.origem === 'Contrato') { if (e.tipo === 'receita') cR += e.valor; else cD += e.valor; } });
+  var cA = 0, cR = 0, cD = 0;
+  // Conta os contratos que entram NESTE mês (respeita Encerrar e Data de fim),
+  // não todos os que não foram encerrados.
+  E.forEach(function(e) { if (e.origem === 'Contrato') { cA++; if (e.tipo === 'receita') cR += e.valor; else cD += e.valor; } });
 
   var aA = S.assinaturas.filter(function(s) { return !s.encerradaEm; }).length, aT = 0;
   E.forEach(function(e) { if (e.origem && e.origem.indexOf('Assinatura') === 0) aT += e.valor; });

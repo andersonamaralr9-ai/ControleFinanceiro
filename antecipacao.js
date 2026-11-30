@@ -441,6 +441,8 @@
       if(hist.length&&!inicio) inicio=(hist[0].de||hist[0].desde||'').substring(0,7);
       if(!inicio||mes<inicio) return;
       if(c.encerradoEm&&mes>c.encerradoEm) return;
+      // Data de fim (Editar contrato): o contrato vale até esse mês, inclusive.
+      if(c.dataFim&&mes>String(c.dataFim).substring(0,7)) return;
       var val=Number(c.valor)||0;
       for(var h=0;h<hist.length;h++){
         var hd=(hist[h].de||hist[h].desde||'').substring(0,7);

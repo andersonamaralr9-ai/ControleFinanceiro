@@ -231,6 +231,14 @@ Coleções: `lancamentos`, `cartoes`, `comprasCartao`, `assinaturas`,
 `contratos`, `investimentos`, `caixa`, `patrimonios`; mais
 `planejamento`, `cats`, `config`, `checkPagamentos`, `_deletedIds`.
 
+**Fim de contrato tem dois campos**, e todo cálculo por mês respeita os
+dois (vale até o mês, inclusive): `encerradoEm` (botão Encerrar, grava o mês
+atual) e `dataFim` ("Data de fim" no Editar, mês escolhido). Até 30/11/2026
+só os relatórios olhavam `dataFim`; `allEntries` (index.html e a cópia do
+antecipacao.js) e o patrimonio.js ignoravam, e o Curso de Inglês com fim em
+dez/2026 continuava em jan e fev. Filtro novo de contrato por mês: cheque os
+dois.
+
 **Valores recorrentes usam vigência.** Contratos e assinaturas têm
 `historico: [{de:'YYYY-MM', valor:N}]`. O valor de um mês é o do ajuste
 mais recente com `de <= mes` — use `valorVigenteMes(item, mes)`. Não

@@ -45,6 +45,7 @@ function _acumuladoPatrimonio(pat) {
       var cInicio = (c.inicio || '').substring(0, 7);
       if (!cInicio || m < cInicio) return;
       if (c.encerradoEm && m > c.encerradoEm) return;
+      if (c.dataFim && m > String(c.dataFim).substring(0, 7)) return;
       var val = _contValorMes(c, m);
       if (c.tipo === 'receita') rec += val; else desp += val;
     });
@@ -65,6 +66,7 @@ function _fluxoMensalAtual(pat) {
     var cInicio = (c.inicio || '').substring(0, 7);
     if (!cInicio || mes < cInicio) return;
     if (c.encerradoEm && mes > c.encerradoEm) return;
+    if (c.dataFim && mes > String(c.dataFim).substring(0, 7)) return;
     var val = _contValorMes(c, mes);
     if (c.tipo === 'receita') rec += val; else desp += val;
   });
