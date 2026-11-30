@@ -29,6 +29,15 @@ function br(iso){var p=String(iso||'').split('-');return p.length===3?p[2]+'/'+p
 function ic(n){return typeof iconeSVG==='function'?iconeSVG(n):'';}
 function lerConversa(){try{var c=JSON.parse(localStorage.getItem(CHAVE_CONVERSA)||'[]');return Array.isArray(c)?c.slice(-30):[];}catch(e){return [];}}
 function gravarConversa(){try{localStorage.setItem(CHAVE_CONVERSA,JSON.stringify(conversa.slice(-30)));}catch(e){}}
+// O que vai para o servidor: as últimas mensagens (api/chat.js aceita até 30),
+// começando SEMPRE numa pergunta do usuário. Até 30/11/2026 era só
+// slice(-30): passadas 15 trocas, o corte caía numa resposta e o servidor
+// recusava com "Conversa inválida". Tira também mensagens vazias.
+function paraEnviar(){
+  var m=conversa.filter(function(x){return x&&typeof x.content==='string'&&x.content.trim();}).slice(-30);
+  while(m.length&&m[0].role!=='user')m.shift();
+  return m.map(function(x){return {role:x.role,content:x.content};});
+}
 
 // ---------------------------------------------------------------- retrato
 // Mesma chave do checkpagamentos.js: origem|descrição|valor.
@@ -317,7 +326,7 @@ async function enviar(){
     var token=window.nuvemToken?await window.nuvemToken():null;
     if(!token)throw new Error('Entre de novo para usar o assistente.');
     resp=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-      body:JSON.stringify({dados:montarRetrato(),mensagens:conversa.slice(-30),stream:true})});
+      body:JSON.stringify({dados:montarRetrato(),mensagens:paraEnviar(),stream:true})});
     var tipo=(resp.headers.get('content-type')||'').toLowerCase();
     if(resp.ok&&tipo.indexOf('ndjson')>=0&&resp.body&&resp.body.getReader){
       j=await lerAosPoucos(resp);
