@@ -21,9 +21,15 @@ function v2(n){ return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).rep
 function nivel(pct){ return pct > 100 ? 'dn' : pct >= 80 ? 'wn' : 'ok'; }
 
 // ---------------------------------------------------------------- dados
+// Gasto VARIÁVEL por categoria (30/11/2026): tudo que não é contrato nem
+// assinatura (lançamentos e parcelas do cartão). Limites, alertas, sugestão
+// pela média e o retrato do Assistente comparam só esta parte; o fixo fica
+// na seção "Gastos fixos". Antes o limite incluía o fixo: Transporte tinha
+// que somar o Seguro Onix e Moradia ficava em 99% todo mês.
+function ehFixo(e){ var o = e.origem || ''; return o === 'Contrato' || o.indexOf('Assinatura') === 0; }
 function gastosDoMes(mes){
   var m = {};
-  allEntries(mes).forEach(function(e){ if(e.tipo === 'despesa') m[e.cat] = (m[e.cat] || 0) + (Number(e.valor) || 0); });
+  allEntries(mes).forEach(function(e){ if(e.tipo === 'despesa' && !ehFixo(e)) m[e.cat] = (m[e.cat] || 0) + (Number(e.valor) || 0); });
   return m;
 }
 // Contratos e assinaturas de despesa do mês, por categoria (mesma fonte do
@@ -31,9 +37,7 @@ function gastosDoMes(mes){
 function fixosDoMes(mes){
   var m = {};
   allEntries(mes).forEach(function(e){
-    if(e.tipo !== 'despesa') return;
-    var o = e.origem || '';
-    if(o !== 'Contrato' && o.indexOf('Assinatura') !== 0) return;
+    if(e.tipo !== 'despesa' || !ehFixo(e)) return;
     var x = m[e.cat] || (m[e.cat] = { total: 0, itens: [] });
     var v = Number(e.valor) || 0;
     x.total += v;
@@ -223,14 +227,13 @@ window.renderPlan = function(){
   }).sort(function(a, b){ return b.pct - a.pct; });
   var disp = totLim - totGasto, pctTot = totLim ? Math.round(totGasto / totLim * 100) : 0;
   // Gastos fixos (30/11/2026): contratos e assinaturas de despesa do mês, por
-  // categoria. Categoria sem limite cujo gasto é SÓ fixo vai para a seção
-  // "Gastos fixos" (valor já conhecido; limite ali só geraria aviso de 80%
-  // todo mês). Categoria com limite que tem fixo mostra quanto é fixo.
+  // categoria, todos na seção "Gastos fixos". `gastos` já é só a parte
+  // variável, então "Gastos sem limite" mostra só o que não é fixo.
   var fixos = fixosDoMes(mes);
-  var semLim = Object.keys(gastos).filter(function(c){ return lim[c] == null && gastos[c] > 0; })
+  var semLim = Object.keys(gastos).filter(function(c){ return lim[c] == null && gastos[c] > 0.005; })
     .map(function(c){ return { cat: c, gasto: gastos[c], fixo: fixos[c] ? fixos[c].total : 0 }; }).sort(function(a, b){ return b.gasto - a.gasto; });
-  var soFixos = semLim.filter(function(r){ return r.fixo && r.gasto - r.fixo < 0.005; });
-  semLim = semLim.filter(function(r){ return soFixos.indexOf(r) < 0; });
+  var soFixos = Object.keys(fixos).map(function(c){ return { cat: c, gasto: fixos[c].total }; })
+    .sort(function(a, b){ return b.gasto - a.gasto; });
   var ehAtual = mes === mesAtual();
   var h = '';
 
@@ -284,7 +287,7 @@ window.renderPlan = function(){
         '<span class="pj-item-top"><span class="pj-item-nome">' + esc(r.cat) + '</span><span class="pj-item-val">' + fmtV(r.gasto) + ' <small>de ' + fmtV(r.lim) + '</small></span></span>' +
         '<span class="pj-barra"><span class="pj-barra-fill pj-' + n + '" style="width:' + Math.min(r.pct, 100) + '%"></span></span>' +
         '<span class="pj-item-sub"><span class="pj-pct pj-t-' + n + '">' + r.pct + '%' +
-        (fixos[r.cat] ? ' <span class="pj-fixo-nota">&middot; inclui ' + fmtV(fixos[r.cat].total) + ' fixo' + (fixos[r.cat].itens.length === 1 ? ' (' + esc(fixos[r.cat].itens[0].desc) + ')' : 's') + '</span>' : '') +
+        (fixos[r.cat] ? ' <span class="pj-fixo-nota">&middot; + ' + fmtV(fixos[r.cat].total) + ' fixo' + (fixos[r.cat].itens.length === 1 ? ' (' + esc(fixos[r.cat].itens[0].desc) + ')' : 's') + ' fora do limite</span>' : '') +
         '</span><span>' +
         (r.lim - r.gasto >= 0 ? 'restam ' + fmtV(r.lim - r.gasto) : 'passou ' + fmtV(r.gasto - r.lim)) + '</span></span></button>';
     });
@@ -307,7 +310,7 @@ window.renderPlan = function(){
   if(semLim.length){
     h += '<section class="pj-sec"><h3>Gastos sem limite</h3><div class="pj-lista">';
     semLim.forEach(function(r){
-      h += '<div class="pj-sem"><span class="pj-item-nome">' + esc(r.cat) + '</span><span class="pj-item-val">' + fmtV(r.gasto) + '</span>' +
+      h += '<div class="pj-sem"><span class="pj-item-nome">' + esc(r.cat) + (r.fixo ? ' <small class="pj-fixo-nota">fora dos fixos</small>' : '') + '</span><span class="pj-item-val">' + fmtV(r.gasto) + '</span>' +
         '<button type="button" class="btn btn-sm btn-outline" onclick="window._pjLimiteNovo(\'' + esc(r.cat).replace(/\\/g, '\\\\').replace(/&#39;/g, "\\'") + '\')">Definir</button></div>';
     });
     h += '</div></section>';

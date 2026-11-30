@@ -36,8 +36,11 @@ function calcular(){
   var hj = hoje0();
 
   // Orçamento
+  // Limite compara só o gasto variável (sem contratos/assinaturas), igual ao
+  // Planejar (planGastosDoMes, planejamento.js).
   var lim = (S.planejamento && S.planejamento[mes]) || {}, gastos = {};
-  E.forEach(function(e){ if(e.tipo === 'despesa') gastos[e.cat] = (gastos[e.cat] || 0) + (Number(e.valor) || 0); });
+  if(typeof window.planGastosDoMes === 'function') gastos = window.planGastosDoMes(mes);
+  else E.forEach(function(e){ if(e.tipo === 'despesa') gastos[e.cat] = (gastos[e.cat] || 0) + (Number(e.valor) || 0); });
   var estouradas = [], perto = [];
   Object.keys(lim).forEach(function(c){
     var l = Number(lim[c]) || 0, gs = gastos[c] || 0; if(!l) return;

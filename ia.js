@@ -125,8 +125,9 @@ function montarRetrato(){
   // Planejamento e metas
   var lim=(S.planejamento&&S.planejamento[mesH])||{};
   if(Object.keys(lim).length){
-    var gs={};EH.forEach(function(e){if(e.tipo==='despesa')gs[e.cat]=(gs[e.cat]||0)+(Number(e.valor)||0);});
-    L.push('');L.push('# Planejamento de '+mesH+' (categoria | limite | gasto | %)');
+    // Só o gasto variável conta no limite (contratos e assinaturas ficam fora), igual à tela Planejar.
+    var gs={};if(typeof window.planGastosDoMes==='function')gs=window.planGastosDoMes(mesH);else EH.forEach(function(e){if(e.tipo==='despesa')gs[e.cat]=(gs[e.cat]||0)+(Number(e.valor)||0);});
+    L.push('');L.push('# Planejamento de '+mesH+' (categoria | limite | gasto variável, sem contratos e assinaturas | %)');
     Object.keys(lim).forEach(function(c){var l=Number(lim[c])||0,g=gs[c]||0;L.push(c+' | '+n2(l)+' | '+n2(g)+' | '+(l?Math.round(g/l*100):0)+'%');});
   } else { L.push('');L.push('# Planejamento de '+mesH);L.push('(nenhum limite definido neste mês)'); }
   var ms=typeof window.planMetas==='function'?window.planMetas():[];
