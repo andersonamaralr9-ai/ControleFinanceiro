@@ -2352,3 +2352,11 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
   .inv-ext-row{grid-template-columns:2.4em 1fr 1fr 1.15fr;}
   .inv-ext-row > span:nth-child(4){display:none;}
 }
+
+/* Assistente no computador (30/11/2026): o campo é sticky no fim da tela e a
+   barra da conta (.auth-ubar, fixa, ~53px) ficava por cima dele. Sobe o
+   campo acima da barra quando ela está visível. No celular a barra some e
+   o campo já fica acima da barra inferior (regra do bloco do ia.js). */
+@media(min-width:769px){
+  body:has(#authUBar[style*="flex"]) .ia-dock{bottom:54px;}
+}
