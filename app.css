@@ -2378,3 +2378,10 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
 .pj-prev-dica b{color:var(--tx);}
 .pj-prev-neg b{color:var(--dn2);}
 @media(max-width:480px){.pj-prev{grid-template-columns:1fr;}}
+
+/* Extratos: abas Extrato · Por categoria · Balancete (30/11/2026) */
+.ext-abas{display:flex;gap:4px;padding:4px;background:var(--bg3);border-radius:var(--rad-md);margin:4px 0 16px;width:fit-content;max-width:100%;overflow-x:auto;}
+.ext-aba{border:0;background:transparent;color:var(--tx2);font:inherit;font-size:.85em;font-weight:600;padding:8px 14px;border-radius:var(--rad-sm);cursor:pointer;white-space:nowrap;min-height:36px;}
+.ext-aba:hover{color:var(--tx);}
+.ext-aba.on{background:var(--bg2);color:var(--tx);box-shadow:var(--sh);cursor:default;}
+@media(max-width:480px){.ext-abas{width:100%;}.ext-aba{flex:1;padding:8px 6px;}}

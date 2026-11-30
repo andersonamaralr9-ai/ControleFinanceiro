@@ -214,6 +214,7 @@ Módulos, na ordem em que carregam (a ordem importa):
 | `ia.js` | Tela Assistente (só com a nuvem ligada), estilo mensageiro: campo fixo acima da barra inferior, conversa guardada no `localStorage` (`finApp_iaConversa`). **A IA não acessa banco nem telas**: vê só o retrato em texto montado aqui a cada pergunta (`iaMontarRetrato()`), com avisos, situação do mês (pago/a pagar pelo Check, mesma chave `origem\|desc\|valor`), faturas por cartão, contratos, assinaturas, planejamento, metas e lançamentos com status (detalhe de mês−2 a mês+3; antes disso só totais). Pergunta nova que ela "não enxerga" = falta seção no retrato. Chama `api/chat.js` (Claude Haiku 5.5; Gemini alternativo); créditos em uma linha via `api/saldo.js`. `api/_ia.js` tem a tabela de preços |
 | `barra-inferior.js` | Só no celular (≤ 768 px): barra Início · Lançamentos · **+** · Assistente · Mais. O "+" abre folha com foto/texto (aba Lançar do Assistente, via `iaAbrirLancar`), lançamento manual (`abrirNovoLanc`) e compra no cartão. Esconde a `.auth-ubar` no celular e põe conta + Sair no fim do menu lateral. Página nova que mereça aba na barra entra no array `ABAS` |
 | `menu.js` | Organiza o menu lateral em Início · Movimentos · Planejar · Patrimônio · Relatórios · Sistema (nov/2026), por id dos links, inclusive os criados por módulos depois do carregamento. **Página nova: ponha o id do link em `AREAS`**; se esquecer, ela aparece em "Outros" |
+| `extratos-abas.js` | (30/11/2026) Extrato, Extrato por categoria (`melhorias.js`) e Balancete continuam páginas separadas, mas o menu mostra só "Extratos" (os outros dois links ficam ocultos) e as três ganham a mesma barra de abas no topo, via `onNavigate` |
 | `alertas.js` | Avisos do **mês atual** no topo do Resumo e número no Início (barra e menu): orçamento ≥ 80%/estourado (agrupado quando passa de 2 categorias), contrato ou fatura vencendo em até 5 dias ou atrasado sem marca no Check (mesma chave `origem\|desc\|valor` do `checkpagamentos.js`), mês no vermelho e meta vencida. Dispensados ficam no `localStorage` do aparelho e voltam se o aviso piorar |
 | `a11y.js` | Acessibilidade genérica após cada render |
 | `theme-persist.js` | Persistência do tema |
@@ -291,7 +292,10 @@ investimentos.js v=21 queimado; app.css v=51 e v=53 queimados.
 - **Dados possivelmente errados no passado**: valores lançados com
   separador de milhar antes da correção do `parseN` foram gravados
   menores. Não há correção retroativa; vale revisar Investimentos.
-- **590 KB sem minificação**, 20 scripts sequenciais. Só pesa em 3G.
+- **Tamanho:** ~880 KB sem compressão, mas a Vercel entrega em brotli: **~240 KB
+  baixados** no total (medido em 30/11/2026), e depois do 1º acesso o `sw.js`
+  abre tudo do cache. Juntar/minificar economizaria ~80 KB só no 1º acesso e
+  criaria um passo de build que o projeto não tem. Decidido não fazer.
 - **Sem importação de OFX/CSV** — decisão do usuário: ele lança conforme
   gasta, para ter noção do limite em tempo real. Não sugerir de novo.
 - **Ler o Wallet do iPhone não é possível** (avaliado em set/2026). Três
