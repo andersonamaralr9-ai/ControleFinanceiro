@@ -2360,3 +2360,10 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
 @media(min-width:769px){
   body:has(#authUBar[style*="flex"]) .ia-dock{bottom:54px;}
 }
+
+/* Planejar: seção Gastos fixos (30/11/2026) */
+.pj-fixo{padding:10px 12px;border:1px solid var(--bg4);border-radius:var(--rad-md);background:var(--bg2);}
+.pj-fixo-itens{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:.75em;color:var(--tx3);font-variant-numeric:tabular-nums;}
+.pj-fixo-itens b{color:var(--tx2);font-weight:500;}
+.pj-fixo-tot{font-weight:600;font-variant-numeric:tabular-nums;color:var(--tx);}
+.pj-fixo-nota{color:var(--tx3);font-weight:400;}

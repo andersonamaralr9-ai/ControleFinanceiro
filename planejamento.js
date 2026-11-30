@@ -26,6 +26,21 @@ function gastosDoMes(mes){
   allEntries(mes).forEach(function(e){ if(e.tipo === 'despesa') m[e.cat] = (m[e.cat] || 0) + (Number(e.valor) || 0); });
   return m;
 }
+// Contratos e assinaturas de despesa do mês, por categoria (mesma fonte do
+// gastosDoMes: allEntries). desc sem o sufixo "(Contrato)"/"(Assinatura...)".
+function fixosDoMes(mes){
+  var m = {};
+  allEntries(mes).forEach(function(e){
+    if(e.tipo !== 'despesa') return;
+    var o = e.origem || '';
+    if(o !== 'Contrato' && o.indexOf('Assinatura') !== 0) return;
+    var x = m[e.cat] || (m[e.cat] = { total: 0, itens: [] });
+    var v = Number(e.valor) || 0;
+    x.total += v;
+    x.itens.push({ desc: String(e.desc || '').replace(/\s*\((Contrato|Assinatura)[^)]*\)\s*$/, ''), valor: v });
+  });
+  return m;
+}
 function limites(mes){ return (S.planejamento && S.planejamento[mes]) || {}; }
 function gravarLimite(mes, cat, valor){
   if(!S.planejamento || Array.isArray(S.planejamento)) S.planejamento = {};
@@ -207,8 +222,15 @@ window.renderPlan = function(){
     return { cat: c, lim: l, gasto: gs, pct: l ? Math.round(gs / l * 100) : 0 };
   }).sort(function(a, b){ return b.pct - a.pct; });
   var disp = totLim - totGasto, pctTot = totLim ? Math.round(totGasto / totLim * 100) : 0;
+  // Gastos fixos (30/11/2026): contratos e assinaturas de despesa do mês, por
+  // categoria. Categoria sem limite cujo gasto é SÓ fixo vai para a seção
+  // "Gastos fixos" (valor já conhecido; limite ali só geraria aviso de 80%
+  // todo mês). Categoria com limite que tem fixo mostra quanto é fixo.
+  var fixos = fixosDoMes(mes);
   var semLim = Object.keys(gastos).filter(function(c){ return lim[c] == null && gastos[c] > 0; })
-    .map(function(c){ return { cat: c, gasto: gastos[c] }; }).sort(function(a, b){ return b.gasto - a.gasto; });
+    .map(function(c){ return { cat: c, gasto: gastos[c], fixo: fixos[c] ? fixos[c].total : 0 }; }).sort(function(a, b){ return b.gasto - a.gasto; });
+  var soFixos = semLim.filter(function(r){ return r.fixo && r.gasto - r.fixo < 0.005; });
+  semLim = semLim.filter(function(r){ return soFixos.indexOf(r) < 0; });
   var ehAtual = mes === mesAtual();
   var h = '';
 
@@ -240,8 +262,22 @@ window.renderPlan = function(){
       h += '<button type="button" class="pj-item" onclick="window._pjLimite(\'' + esc(r.cat).replace(/\\/g, '\\\\').replace(/&#39;/g, "\\'") + '\')">' +
         '<span class="pj-item-top"><span class="pj-item-nome">' + esc(r.cat) + '</span><span class="pj-item-val">' + fmtV(r.gasto) + ' <small>de ' + fmtV(r.lim) + '</small></span></span>' +
         '<span class="pj-barra"><span class="pj-barra-fill pj-' + n + '" style="width:' + Math.min(r.pct, 100) + '%"></span></span>' +
-        '<span class="pj-item-sub"><span class="pj-pct pj-t-' + n + '">' + r.pct + '%</span><span>' +
+        '<span class="pj-item-sub"><span class="pj-pct pj-t-' + n + '">' + r.pct + '%' +
+        (fixos[r.cat] ? ' <span class="pj-fixo-nota">&middot; inclui ' + fmtV(fixos[r.cat].total) + ' fixo' + (fixos[r.cat].itens.length === 1 ? ' (' + esc(fixos[r.cat].itens[0].desc) + ')' : 's') + '</span>' : '') +
+        '</span><span>' +
         (r.lim - r.gasto >= 0 ? 'restam ' + fmtV(r.lim - r.gasto) : 'passou ' + fmtV(r.gasto - r.lim)) + '</span></span></button>';
+    });
+    h += '</div></section>';
+  }
+
+  // Gastos fixos
+  if(soFixos.length){
+    var totFix = soFixos.reduce(function(s, r){ return s + r.gasto; }, 0);
+    h += '<section class="pj-sec"><div class="pj-sec-top"><h3>Gastos fixos</h3><span class="pj-fixo-tot">' + fmtV(totFix) + '</span></div>' +
+      '<p class="pj-dica">Contratos e assinaturas: o valor já é conhecido, então não precisam de limite.</p><div class="pj-lista">';
+    soFixos.forEach(function(r){
+      h += '<div class="pj-fixo"><div class="pj-item-top"><span class="pj-item-nome">' + esc(r.cat) + '</span><span class="pj-item-val">' + fmtV(r.gasto) + '</span></div>' +
+        '<div class="pj-fixo-itens">' + fixos[r.cat].itens.map(function(i){ return '<span>' + esc(i.desc) + ' <b>' + fmtV(i.valor) + '</b></span>'; }).join('') + '</div></div>';
     });
     h += '</div></section>';
   }
