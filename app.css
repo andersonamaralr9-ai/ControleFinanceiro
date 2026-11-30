@@ -2367,3 +2367,14 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
 .pj-fixo-itens b{color:var(--tx2);font-weight:500;}
 .pj-fixo-tot{font-weight:600;font-variant-numeric:tabular-nums;color:var(--tx);}
 .pj-fixo-nota{color:var(--tx3);font-weight:400;}
+
+/* Planejar: previsão de saldo (30/11/2026) */
+.pj-prev{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px;}
+.pj-prev-it{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--bg4);border-radius:var(--rad-md);background:var(--bg3);min-width:0;}
+.pj-prev-rot{font-size:.72em;color:var(--tx3);text-transform:uppercase;letter-spacing:.6px;font-weight:600;}
+.pj-prev-val{font-size:1.15em;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums;}
+.pj-prev-sub{font-size:.72em;color:var(--tx3);font-variant-numeric:tabular-nums;}
+.pj-prev-dica{grid-column:1/-1;margin:0;font-size:.82em;color:var(--tx2);}
+.pj-prev-dica b{color:var(--tx);}
+.pj-prev-neg b{color:var(--dn2);}
+@media(max-width:480px){.pj-prev{grid-template-columns:1fr;}}

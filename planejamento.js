@@ -248,6 +248,27 @@ window.renderPlan = function(){
     h += '<div class="pj-q-rot">Sem limites em ' + esc(mesNomeFull(mes)) + '</div>' +
       '<p class="pj-q-sub">Defina quanto quer gastar por categoria e o app avisa quando estiver chegando perto. Para começar rápido, use a média dos últimos 3 meses.</p>';
   }
+  // Previsão de saldo (30/11/2026). "Hoje": receitas − despesas do mês como
+  // estão no app (lançamentos, contratos, assinaturas, parcelas). "Com o
+  // planejamento": tira também o que ainda falta gastar de cada limite (o
+  // que já passou do limite já está nas despesas). Mostra quanto dá para
+  // incluir ou quanto cortar para não fechar no vermelho.
+  var recMes = 0, despMes = 0;
+  allEntries(mes).forEach(function(e){ var v = Number(e.valor) || 0; if(e.tipo === 'receita') recMes += v; else despMes += v; });
+  var aGastar = linhas.reduce(function(s, r){ return s + Math.max(r.lim - r.gasto, 0); }, 0);
+  var saldoHoje = recMes - despMes, saldoPlan = saldoHoje - aGastar;
+  h += '<div class="pj-prev">' +
+    '<div class="pj-prev-it"><span class="pj-prev-rot">Saldo do m&ecirc;s hoje</span>' +
+      '<span class="pj-prev-val' + (saldoHoje < 0 ? ' pj-neg' : '') + '">' + fmtV(saldoHoje) + '</span>' +
+      '<span class="pj-prev-sub">receitas ' + fmtV(recMes) + ' &minus; despesas ' + fmtV(despMes) + '</span></div>' +
+    '<div class="pj-prev-it"><span class="pj-prev-rot">Se gastar o planejado</span>' +
+      '<span class="pj-prev-val' + (saldoPlan < 0 ? ' pj-neg' : '') + '">' + fmtV(saldoPlan) + '</span>' +
+      '<span class="pj-prev-sub">' + (cats.length ? 'ainda faltam ' + fmtV(aGastar) + ' dos limites' : 'sem limites neste m&ecirc;s') + '</span></div>' +
+    '<p class="pj-prev-dica pj-prev-' + (saldoPlan < 0 ? 'neg' : 'ok') + '">' +
+      (saldoPlan < 0
+        ? 'Para o m&ecirc;s n&atilde;o fechar no vermelho, corte <b>' + fmtV(-saldoPlan) + '</b> nos limites.'
+        : 'D&aacute; para incluir at&eacute; <b>' + fmtV(saldoPlan) + '</b> em limites (ou guardar) e o m&ecirc;s ainda fecha no zero.') +
+    '</p></div>';
   h += '<div class="pj-acoes">' +
     '<button type="button" class="btn btn-primary btn-sm" onclick="window._pjLimite()">' + ic('mais') + ' Limite</button>' +
     '<button type="button" class="btn btn-outline btn-sm" onclick="window._pjSugerir()">Sugerir pela média</button>' +
