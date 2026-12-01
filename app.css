@@ -2385,3 +2385,11 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
 .ext-aba:hover{color:var(--tx);}
 .ext-aba.on{background:var(--bg2);color:var(--tx);box-shadow:var(--sh);cursor:default;}
 @media(max-width:480px){.ext-abas{width:100%;}.ext-aba{flex:1;padding:8px 6px;}}
+
+/* Computador (01/12/2026): a barra da conta (.auth-ubar, fixa, ~53px) cobria
+   o fim de todas as páginas (gráficos do Resumo). Reserva o espaço quando
+   ela está visível. No celular a reserva já existe (bloco da barra inferior). */
+@media(min-width:769px){
+  body:has(#authUBar[style*="flex"]) .main{padding-bottom:64px;}
+  body:has(#authUBar[style*="flex"]) #toastBox{bottom:66px;}
+}

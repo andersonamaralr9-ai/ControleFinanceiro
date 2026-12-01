@@ -296,6 +296,12 @@ investimentos.js v=21 queimado; app.css v=51 e v=53 queimados.
   baixados** no total (medido em 30/11/2026), e depois do 1º acesso o `sw.js`
   abre tudo do cache. Juntar/minificar economizaria ~80 KB só no 1º acesso e
   criaria um passo de build que o projeto não tem. Decidido não fazer.
+- **Notificações push: não fazer** (decisão do usuário em 30/11/2026). No
+  iPhone exige app instalado na tela inicial e chaves VAPID na Vercel, e cada
+  pessoa que usar o app teria de passar por isso. Não sugerir de novo.
+- **Visual único: não fazer** (decisão do usuário em 30/11/2026). Ele troca
+  de visual de propósito para ter "cara nova"; os 5 packs do
+  `design-packs.js` ficam. Não sugerir de novo.
 - **Sem importação de OFX/CSV** — decisão do usuário: ele lança conforme
   gasta, para ter noção do limite em tempo real. Não sugerir de novo.
 - **Ler o Wallet do iPhone não é possível** (avaliado em set/2026). Três
