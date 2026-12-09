@@ -2393,3 +2393,8 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
   body:has(#authUBar[style*="flex"]) .main{padding-bottom:64px;}
   body:has(#authUBar[style*="flex"]) #toastBox{bottom:66px;}
 }
+
+
+/* Lançamentos no computador: cabeçalho de dia na tabela (09/12/2026) */
+#tbLancs tr.lt-dia td{background:var(--bg3);padding:8px 14px;font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--tx3);border-top:1px solid var(--bg4);}
+#tbLancs .lt-dia-t{float:right;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;}

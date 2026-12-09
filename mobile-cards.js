@@ -95,7 +95,30 @@
       });
     }
     el.innerHTML=h;
+    agruparTabela(E,r.porData);
   };
+
+  // Tabela do computador agrupada por dia (09/12/2026), igual à lista do
+  // celular: antes de cada dia uma linha com "Hoje · seg, 30 nov" e o total
+  // do dia. Não refaz as linhas da tabela (o index.html monta): só insere os
+  // cabeçalhos. As linhas saem na MESMA ordem de E (mesmo allEntries, mesmos
+  // filtros e mesma ordenação estável); se a contagem não bater, não mexe.
+  function agruparTabela(E,porData){
+    var tb=document.getElementById('tbLancs');if(!tb||!porData)return;
+    var linhas=Array.prototype.filter.call(tb.rows,function(tr){return !tr.classList.contains('lt-dia');});
+    if(linhas.length!==E.length)return;
+    var totais={};E.forEach(function(e){totais[e.data]=(totais[e.data]||0)+(e.tipo==='receita'?e.valor:-e.valor);});
+    var ant=null;
+    linhas.forEach(function(tr,i){
+      var d=E[i].data;
+      if(d!==ant){
+        var t=totais[d],hd=document.createElement('tr');
+        hd.className='lt-dia';
+        hd.innerHTML='<td colspan="6"><span class="lt-dia-r">'+rotuloDia(d)+'</span><span class="lt-dia-t '+(t>=0?'amount-rec':'amount-desp')+'">'+(t>=0?'+ ':'&minus; ')+fmtV(Math.abs(t))+'</span></td>';
+        tb.insertBefore(hd,tr);ant=d;
+      }
+    });
+  }
 
   // Override renderExtrato
   window.renderExtrato=function(){
