@@ -11,7 +11,9 @@
 // de compras de meses anteriores (já comprometidas). Esses entram só no
 // saldo projetado, que usa o allEntries do mês inteiro.
 (function(){
-  var mesSel = null, baseModo = 'media3';
+  // outroMes: mês escolhido para a 3ª linha (padrão: o anterior ao aberto).
+  // '' = nenhum. A média é sempre a dos 3 meses anteriores com gasto.
+  var mesSel = null, outroMes = null;
   var CHAVE_CAJU = 'finApp_ritmoCaju';
   function g(id){ return document.getElementById(id); }
   function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -57,8 +59,8 @@
 
   // Meses de comparação (anteriores com algum gasto).
   function mesesBase(m, todos){
-    var lista = [], k = baseModo === 'media3' ? 3 : 1;
-    for(var i = 1; i <= 12 && lista.length < k; i++){
+    var lista = [];
+    for(var i = 1; i <= 12 && lista.length < 3; i++){
       var p = addMes(m, -i);
       if(itensDoMes(p, todos).length) lista.push(p);
     }
@@ -83,6 +85,16 @@
     var gastoAte = ateDia(acc, D), baseAte = ateDia(baseAcc, D), baseFim = baseAcc[n];
     var r = { m: m, n: n, D: D, estado: estado, acc: acc, baseAcc: baseAcc, bases: bases,
       gastoAte: gastoAte, baseAte: baseAte, baseFim: baseFim, cat: porCat(itens, D || n), baseCat: baseCat };
+    // 3ª linha: um mês escolhido (acumulado até o mesmo dia do mês; meses
+    // mais curtos repetem o último dia).
+    var om = todos ? '' : (outroMes == null ? addMes(m, -1) : outroMes);
+    if(om && om !== m){
+      var oit = itensDoMes(om, todos), on = diasNoMes(om), oa = acumulado(oit, on);
+      r.outro = om; r.outroAcc = new Array(n + 1).fill(0);
+      for(var d2 = 1; d2 <= n; d2++) r.outroAcc[d2] = ateDia(oa, d2);
+      r.outroAte = ateDia(r.outroAcc, D); r.outroFim = oa[on];
+      r.outroCat = porCat(oit, Math.min(D || n, on));
+    }
     if(estado === 'atual'){
       r.projLinear = D ? gastoAte / D * n : 0;
       r.projMedia = gastoAte + Math.max(baseFim - baseAte, 0);
@@ -108,9 +120,10 @@
   function grafico(r, larg){
     var W = Math.max(300, Math.min(760, Math.round(larg || 640))), H = W < 480 ? 200 : 230;
     var pl = 66, pr = 12, pt = 12, pb = 26, n = r.n;
-    var maxV = Math.max(r.acc[n], r.baseFim, r.proj || 0, 100) * 1.08;
+    var maxV = Math.max(r.acc[n], r.baseFim, r.proj || 0, r.outro ? r.outroAcc[n] : 0, 100) * 1.08;
     function x(d){ return pl + (d - 1) / Math.max(n - 1, 1) * (W - pl - pr); }
     function y(v){ return pt + (1 - v / maxV) * (H - pt - pb); }
+    geo = { W: W, H: H, pl: pl, pr: pr, pt: pt, pb: pb, n: n, x: x, y: y };
     function caminho(arr, ate){ var s = ''; for(var d = 1; d <= ate; d++) s += (d === 1 ? 'M' : 'L') + x(d).toFixed(1) + ' ' + y(arr[d]).toFixed(1); return s; }
     var h = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="rt-svg" role="img" aria-label="Gasto acumulado por dia">';
     [0, 0.5, 1].forEach(function(f){
@@ -122,6 +135,7 @@
       h += '<text x="' + x(d) + '" y="' + (H - 8) + '" class="rt-eixo" text-anchor="middle">' + d + '</text>';
     });
     if(r.bases.length) h += '<path d="' + caminho(r.baseAcc, n) + '" class="rt-l-base"/>';
+    if(r.outro) h += '<path d="' + caminho(r.outroAcc, n) + '" class="rt-l-outro"/>';
     var ate = r.estado === 'atual' ? r.D : r.estado === 'passado' ? n : 0;
     if(ate) h += '<path d="' + caminho(r.acc, ate) + '" class="rt-l-atual"/>';
     if(r.estado === 'atual' && r.D < n){
@@ -129,8 +143,60 @@
         '<line x1="' + x(r.D) + '" x2="' + x(r.D) + '" y1="' + pt + '" y2="' + (H - pb) + '" class="rt-hoje"/>' +
         '<circle cx="' + x(r.D) + '" cy="' + y(r.gastoAte) + '" r="4" class="rt-ponto"/>';
     }
+    // Camada de interação: guia vertical e pontos do dia sob o cursor/dedo.
+    h += '<g class="rt-mira" style="display:none"><line class="rt-mira-l" y1="' + pt + '" y2="' + (H - pb) + '"/>' +
+      '<circle class="rt-mira-p rt-mira-atual" r="4"/><circle class="rt-mira-p rt-mira-base" r="3.5"/><circle class="rt-mira-p rt-mira-outro" r="3.5"/></g>' +
+      '<rect class="rt-alvo" x="' + pl + '" y="' + pt + '" width="' + (W - pl - pr) + '" height="' + (H - pt - pb) + '"/>';
     return h + '</svg>';
   }
+
+  // Valor de cada linha no dia d (projeção: reta de hoje até o fim do mês).
+  function valoresDia(r, d){
+    var v = {};
+    if(r.estado === 'passado' || (r.estado === 'atual' && d <= r.D)) v.atual = r.acc[d];
+    else if(r.estado === 'atual') v.proj = r.gastoAte + (r.proj - r.gastoAte) * (d - r.D) / Math.max(r.n - r.D, 1);
+    if(r.bases.length) v.base = r.baseAcc[d];
+    if(r.outro) v.outro = r.outroAcc[d];
+    return v;
+  }
+  function interagir(card, r){
+    var svg = card.querySelector('.rt-svg'), tip = card.querySelector('.rt-tip'), mira = svg && svg.querySelector('.rt-mira');
+    if(!svg || !tip || !mira || !geo) return;
+    var G = geo;
+    function mostrar(ev){
+      var rc = svg.getBoundingClientRect(); if(!rc.width) return;
+      var px = (ev.clientX - rc.left) / rc.width * G.W;
+      var d = Math.round((px - G.pl) / (G.W - G.pl - G.pr) * (G.n - 1)) + 1;
+      d = Math.max(1, Math.min(G.n, d));
+      var v = valoresDia(r, d), xx = G.x(d);
+      mira.style.display = '';
+      mira.querySelector('.rt-mira-l').setAttribute('x1', xx); mira.querySelector('.rt-mira-l').setAttribute('x2', xx);
+      [['atual', v.atual != null ? v.atual : v.proj], ['base', v.base], ['outro', v.outro]].forEach(function(p){
+        var c = mira.querySelector('.rt-mira-' + p[0]);
+        if(p[1] == null){ c.style.display = 'none'; return; }
+        c.style.display = ''; c.setAttribute('cx', xx); c.setAttribute('cy', G.y(p[1]));
+      });
+      var nomeMes = r.m.split('-'), cab = 'Dia ' + d + ' de ' + (typeof mesNome === 'function' ? mesNome(r.m) : nomeMes[1] + '/' + nomeMes[0]);
+      tip.innerHTML = '<b>' + esc(cab) + '</b>' +
+        (v.atual != null ? '<span><i class="rt-sw rt-sw-atual"></i>Este m&ecirc;s <em>' + fmtV(v.atual) + '</em></span>' : '') +
+        (v.proj != null ? '<span><i class="rt-sw rt-sw-proj"></i>Proje&ccedil;&atilde;o <em>' + fmtV(v.proj) + '</em></span>' : '') +
+        (v.base != null ? '<span><i class="rt-sw rt-sw-base"></i>M&eacute;dia 3 meses <em>' + fmtV(v.base) + '</em></span>' : '') +
+        (v.outro != null ? '<span><i class="rt-sw rt-sw-outro"></i>' + esc(typeof mesNome === 'function' ? mesNome(r.outro) : r.outro) + ' <em>' + fmtV(v.outro) + '</em></span>' : '');
+      tip.hidden = false;
+      // Caixa ao lado do cursor, sem sair do cartão.
+      var cr = card.getBoundingClientRect(), lx = ev.clientX - cr.left, tw = tip.offsetWidth;
+      tip.style.left = Math.max(6, Math.min(cr.width - tw - 6, lx + (lx > cr.width / 2 ? -tw - 14 : 14))) + 'px';
+      tip.style.top = Math.max(6, (ev.clientY - cr.top) - tip.offsetHeight / 2) + 'px';
+    }
+    function esconder(){ tip.hidden = true; mira.style.display = 'none'; }
+    var alvo = svg.querySelector('.rt-alvo');
+    alvo.addEventListener('pointermove', mostrar);
+    alvo.addEventListener('pointerdown', mostrar);
+    alvo.addEventListener('pointerleave', function(ev){ if(ev.pointerType === 'mouse') esconder(); });
+    card.addEventListener('keydown', function(ev){ if(ev.key === 'Escape') esconder(); });
+    document.addEventListener('pointerdown', function fora(ev){ if(!card.isConnected){ document.removeEventListener('pointerdown', fora); return; } if(!card.contains(ev.target)) esconder(); });
+  }
+  var geo = null;
 
   // ------------------------------------------------------------ tela
   function render(){
@@ -141,33 +207,43 @@
       '<div class="month-nav"><button class="btn btn-outline" onclick="ritmoMes(-1)" aria-label="M&ecirc;s anterior">&#9664;</button>' +
       '<span class="mes-label">' + esc(mesNomeFull(mesSel)) + '</span>' +
       '<button class="btn btn-outline" onclick="ritmoMes(1)" aria-label="Pr&oacute;ximo m&ecirc;s">&#9654;</button></div></div>';
-    h += '<div class="rt-opcoes"><label class="rt-op"><span>Comparar com</span><select id="rtBase" class="form-control" onchange="ritmoBase(this.value)">' +
-      '<option value="media3"' + (baseModo === 'media3' ? ' selected' : '') + '>M&eacute;dia dos 3 meses anteriores</option>' +
-      '<option value="anterior"' + (baseModo === 'anterior' ? ' selected' : '') + '>M&ecirc;s anterior</option></select></label>' +
+    // Meses que podem ser a 3ª linha: os 24 anteriores ao aberto que têm gasto.
+    var opcoes = [];
+    for(var i = 1; i <= 24; i++){ var p = addMes(mesSel, -i); if(itensDoMes(p).length) opcoes.push(p); }
+    var omAtual = outroMes == null ? addMes(mesSel, -1) : outroMes;
+    h += '<div class="rt-opcoes"><span class="rt-op"><span>Linhas</span><span class="rt-fixo">Este m&ecirc;s &middot; M&eacute;dia 3 meses</span></span>' +
+      '<label class="rt-op"><span>e tamb&eacute;m</span><select id="rtOutro" class="form-control" onchange="ritmoOutro(this.value)">' +
+      '<option value=""' + (omAtual ? '' : ' selected') + '>Nenhum outro m&ecirc;s</option>' +
+      opcoes.map(function(p){ return '<option value="' + p + '"' + (p === omAtual ? ' selected' : '') + '>' + esc(mesNomeFull(p)) + '</option>'; }).join('') +
+      '</select></label>' +
       '<label class="rt-check"><input type="checkbox" id="rtCaju" onchange="ritmoCaju(this.checked)"' + (comCaju() ? ' checked' : '') + '> Incluir Caju</label></div>';
 
     if(r.estado === 'futuro'){
       h += '<p class="rt-vazio">Este m&ecirc;s ainda n&atilde;o come&ccedil;ou. ' + (r.bases.length ? 'Pela m&eacute;dia, o gasto vari&aacute;vel costuma fechar em <b>' + fmtV(r.baseFim) + '</b>.' : '') + '</p>';
       pg.innerHTML = h; return;
     }
-    var nomeBase = baseModo === 'media3' ? 'na m&eacute;dia dos ' + r.bases.length + ' meses anteriores' : 'no m&ecirc;s anterior';
+    var nomeBase = 'na m&eacute;dia dos ' + r.bases.length + ' meses anteriores';
     var dif = pct(r.gastoAte, r.baseAte);
+    function etiqueta(x){ return x == null ? '' : ' &middot; <span class="rt-tag ' + (x > 5 ? 'rt-mais' : x < -5 ? 'rt-menos' : 'rt-igual') + '">' + (x > 0 ? '+' : '') + x + '% ' + (x > 5 ? 'mais r&aacute;pido' : x < -5 ? 'mais devagar' : 'no mesmo ritmo') + '</span>'; }
 
     // Frase principal
     h += '<section class="rt-frase">' +
       '<div class="rt-big">' + fmtV(r.gastoAte) + '</div>' +
       '<div class="rt-sub">gasto vari&aacute;vel ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D : 'no m&ecirc;s') + '</div>' +
-      (r.bases.length ? '<p class="rt-comp">' + nomeBase + ', ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D + ', ' : '') + 'foram <b>' + fmtV(r.baseAte) + '</b>' +
-        (dif != null ? ' &middot; <span class="rt-tag ' + (dif > 5 ? 'rt-mais' : dif < -5 ? 'rt-menos' : 'rt-igual') + '">' + (dif > 0 ? '+' : '') + dif + '% ' + (dif > 5 ? 'mais r&aacute;pido' : dif < -5 ? 'mais devagar' : 'no mesmo ritmo') + '</span>' : '') + '</p>'
+      (r.bases.length ? '<p class="rt-comp">' + nomeBase + ', ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D + ', ' : '') + 'foram <b>' + fmtV(r.baseAte) + '</b>' + etiqueta(dif) + '</p>'
         : '<p class="rt-comp">Ainda n&atilde;o h&aacute; meses anteriores com gastos para comparar.</p>') +
+      (r.outro ? '<p class="rt-comp">em ' + esc(mesNomeFull(r.outro)) + ', ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D + ', ' : '') + 'foram <b>' + fmtV(r.outroAte) + '</b>' + etiqueta(pct(r.gastoAte, r.outroAte)) + '</p>' : '') +
       '</section>';
 
     // Gráfico
     h += '<section class="rt-card"><div class="rt-leg">' +
       '<span><i class="rt-sw rt-sw-atual"></i>Este m&ecirc;s</span>' +
       (r.estado === 'atual' ? '<span><i class="rt-sw rt-sw-proj"></i>Proje&ccedil;&atilde;o</span>' : '') +
-      (r.bases.length ? '<span><i class="rt-sw rt-sw-base"></i>' + (baseModo === 'media3' ? 'M&eacute;dia 3 meses' : 'M&ecirc;s anterior') + '</span>' : '') +
-      '</div>' + grafico(r, (pg.clientWidth || 640) - 30) + '</section>';
+      (r.bases.length ? '<span><i class="rt-sw rt-sw-base"></i>M&eacute;dia 3 meses</span>' : '') +
+      (r.outro ? '<span><i class="rt-sw rt-sw-outro"></i>' + esc(mesNomeFull(r.outro)) + '</span>' : '') +
+      '</div>' + grafico(r, (pg.clientWidth || 640) - 30) +
+      '<div class="rt-tip" hidden role="status" aria-live="polite"></div>' +
+      '<p class="rt-dica-graf">Passe o mouse (ou toque) no gr&aacute;fico para ver os valores de cada dia.</p></section>';
 
     // Projeção
     if(r.estado === 'atual'){
@@ -185,24 +261,29 @@
 
     // Por categoria
     if(r.bases.length){
-      var cats = {}; Object.keys(r.cat).concat(Object.keys(r.baseCat)).forEach(function(c){ cats[c] = 1; });
-      var linhas = Object.keys(cats).map(function(c){ var a = r.cat[c] || 0, b = r.baseCat[c] || 0; return { c: c, a: a, b: b, d: a - b }; })
-        .filter(function(x){ return Math.abs(x.d) >= 1; }).sort(function(p, q){ return Math.abs(q.d) - Math.abs(p.d); }).slice(0, 8);
+      var oc = r.outroCat || null;
+      var cats = {}; Object.keys(r.cat).concat(Object.keys(r.baseCat), oc ? Object.keys(oc) : []).forEach(function(c){ cats[c] = 1; });
+      var linhas = Object.keys(cats).map(function(c){ var a = r.cat[c] || 0, b = r.baseCat[c] || 0; return { c: c, a: a, b: b, o: oc ? (oc[c] || 0) : null, d: a - b }; })
+        .filter(function(x){ return Math.abs(x.d) >= 1 || (x.o != null && Math.abs(x.a - x.o) >= 1); })
+        .sort(function(p, q){ return Math.abs(q.d) - Math.abs(p.d); }).slice(0, 10);
       if(linhas.length){
-        h += '<section class="rt-card"><h3 class="rt-h3">Onde est&aacute; a diferen&ccedil;a ' + (r.estado === 'atual' ? '(at&eacute; o dia ' + r.D + ')' : '') + '</h3><div class="rt-cats">' +
-          '<div class="rt-cat rt-cat-hd"><span>Categoria</span><span>Este m&ecirc;s</span><span>' + (baseModo === 'media3' ? 'M&eacute;dia' : 'M&ecirc;s ant.') + '</span><span>Diferen&ccedil;a</span></div>' +
+        h += '<section class="rt-card"><h3 class="rt-h3">Onde est&aacute; a diferen&ccedil;a ' + (r.estado === 'atual' ? '(at&eacute; o dia ' + r.D + ')' : '') + '</h3><div class="rt-cats' + (oc ? ' rt-cats-3' : '') + '">' +
+          '<div class="rt-cat rt-cat-hd"><span>Categoria</span><span>Este m&ecirc;s</span><span>M&eacute;dia</span>' + (oc ? '<span>' + esc(mesNome(r.outro)) + '</span>' : '') + '<span>vs m&eacute;dia</span></div>' +
           linhas.map(function(x){
             return '<div class="rt-cat"><span>' + esc(x.c) + '</span><span>' + fmtV(x.a) + '</span><span>' + fmtV(x.b) + '</span>' +
-              '<span class="' + (x.d > 0 ? 'rt-neg' : 'rt-pos') + '">' + (x.d > 0 ? '+' : '&minus;') + fmtV(Math.abs(x.d)) + '</span></div>';
+              (oc ? '<span>' + fmtV(x.o) + '</span>' : '') +
+              '<span class="' + (x.d > 0 ? 'rt-neg' : x.d < 0 ? 'rt-pos' : '') + '">' + (Math.abs(x.d) < 1 ? '&mdash;' : (x.d > 0 ? '+' : '&minus;') + fmtV(Math.abs(x.d))) + '</span></div>';
           }).join('') + '</div></section>';
       }
     }
     h += '<p class="rt-nota">Conta lan&ccedil;amentos de despesa e compras no cart&atilde;o feitas no m&ecirc;s (parcela do m&ecirc;s, no dia da compra). Contratos, assinaturas, parcelas de compras antigas e aportes ficam fora do ritmo e entram s&oacute; no saldo projetado.</p>';
     pg.innerHTML = h;
+    var card = pg.querySelector('.rt-card'); if(card) interagir(card, r);
   }
 
-  window.ritmoMes = function(n){ mesSel = addMes(mesSel || mesAtual(), n); render(); };
-  window.ritmoBase = function(v){ baseModo = v; render(); };
+  // Ao trocar o mês aberto, a 3ª linha volta para o mês anterior a ele.
+  window.ritmoMes = function(n){ mesSel = addMes(mesSel || mesAtual(), n); outroMes = null; render(); };
+  window.ritmoOutro = function(v){ outroMes = v || ''; render(); };
   window.ritmoCaju = function(v){ try { localStorage.setItem(CHAVE_CAJU, v ? '1' : '0'); } catch(e){} render(); };
   window.ritmoCalcular = calcular;
 

@@ -2447,3 +2447,21 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
 .rt-resumo-v{font-size:.9em;font-weight:600;font-variant-numeric:tabular-nums;}
 .rt-resumo-p{margin-left:auto;font-size:.82em;color:var(--tx2);font-variant-numeric:tabular-nums;}
 @media(max-width:480px){.rt-cat{grid-template-columns:1.4fr 1fr 1fr;}.rt-cat > span:nth-child(3){display:none;}.rt-resumo-p{margin-left:0;}.rt-op select{min-width:0;}}
+
+/* Ritmo do mês: 3ª linha (outro mês) e valores ao passar o mouse (11/12/2026) */
+.rt-card{position:relative;}
+.rt-fixo{color:var(--tx2);font-weight:600;}
+.rt-l-outro{fill:none;stroke:var(--inf2,#4ea8de);stroke-width:1.8;stroke-linejoin:round;}
+.rt-sw-outro{border-top:2px solid var(--inf2,#4ea8de);}
+.rt-alvo{fill:transparent;cursor:crosshair;touch-action:pan-y;}
+.rt-mira-l{stroke:var(--tx2);stroke-width:1;stroke-dasharray:3 3;}
+.rt-mira-p{stroke:var(--bg2);stroke-width:2;}
+.rt-mira-atual{fill:var(--pri);} .rt-mira-base{fill:var(--tx3);} .rt-mira-outro{fill:var(--inf2,#4ea8de);}
+.rt-tip{position:absolute;z-index:5;min-width:170px;display:flex;flex-direction:column;gap:4px;padding:8px 10px;background:var(--bg);border:1px solid var(--bg4);border-radius:var(--rad-sm);box-shadow:0 6px 18px rgba(0,0,0,.35);font-size:.76em;color:var(--tx2);pointer-events:none;font-variant-numeric:tabular-nums;}
+.rt-tip b{color:var(--tx);font-size:1.05em;}
+.rt-tip span{display:flex;align-items:center;gap:6px;}
+.rt-tip em{margin-left:auto;padding-left:12px;font-style:normal;color:var(--tx);font-weight:600;}
+.rt-tip[hidden]{display:none;}
+.rt-dica-graf{font-size:.72em;color:var(--tx3);margin:6px 0 0;}
+.rt-cats-3 .rt-cat{grid-template-columns:1.5fr 1fr 1fr 1fr 1fr;}
+@media(max-width:480px){.rt-cats-3 .rt-cat{grid-template-columns:1.3fr 1fr 1fr 1fr;}.rt-cats-3 .rt-cat > span:nth-child(3){display:none;}.rt-cats-3 .rt-cat > span:nth-child(4){display:block;}}
