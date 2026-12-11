@@ -14,7 +14,7 @@
   // outroMes: mês escolhido para a 3ª linha (padrão: o anterior ao aberto).
   // '' = nenhum. A média é sempre a dos 3 meses anteriores com gasto.
   var mesSel = null, outroMes = null;
-  var CHAVE_CAJU = 'finApp_ritmoCaju';
+  var CHAVE_CAJU = 'finApp_ritmoCaju', CHAVE_CONTR = 'finApp_ritmoContratos';
   function g(id){ return document.getElementById(id); }
   function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function comCaju(){ try { return localStorage.getItem(CHAVE_CAJU) !== '0'; } catch(e){ return true; } }
@@ -27,20 +27,42 @@
   }
   function pct(a, b){ return b > 0 ? Math.round((a - b) / b * 100) : null; }
 
-  // Itens do ritmo de um mês: [{dia, cat, valor}]
-  function itensDoMes(m, todos){
-    var caju = todos || comCaju(), out = [];
+  function comContratos(){ try { return localStorage.getItem(CHAVE_CONTR) === '1'; } catch(e){ return false; } }
+
+  // Itens do gráfico num mês: [{dia, cat, valor, tipo, kind}] (12/12/2026)
+  //  kind 'lanc'    lançamentos de despesa (sem aportes)              tipo livre
+  //  kind 'cartao'  TODAS as parcelas que caem no mês (antecipação
+  //                 respeitada, como o allEntries do antecipacao.js),
+  //                 no dia da compra; compra feita no próprio mês é
+  //                 livre, parcela de compra antiga/antecipada é agendada
+  //  kind 'assin'   assinaturas (sempre), dia 15 como no allEntries   agendado
+  //  kind 'contrato' contratos de despesa, só com "Incluir contratos" agendado
+  // todos = true ignora o filtro de Caju (para o saldo projetado).
+  function itensDoMes(m, todos, contratos){
+    var caju = todos || comCaju(), out = [], n = diasNoMes(m);
+    var comC = contratos != null ? contratos : comContratos();
     function ok(cat){ return caju || !/^Caju/.test(cat || ''); }
     (S.lancamentos || []).forEach(function(l){
       if(l.tipo !== 'despesa' || l.origemInvest || getMes(l.data) !== m) return;
       var cat = l.categoria || l.cat || 'Outros'; if(!ok(cat)) return;
-      out.push({ dia: dia(l.data), cat: cat, valor: Number(l.valor) || 0 });
+      out.push({ dia: dia(l.data), cat: cat, valor: Number(l.valor) || 0, tipo: 'livre', kind: 'lanc' });
     });
+    var destino = typeof window._getAntecipacaoDestino === 'function' ? window._getAntecipacaoDestino : function(){ return null; };
     (S.comprasCartao || []).forEach(function(c){
-      if(getMes(c.data) !== m) return;
+      var p = c.parcelas || 1, mC = getMes(c.data), vp = (Number(c.valor) || 0) / p;
       var cat = c.categoria || c.cat || 'Cartão de Crédito'; if(!ok(cat)) return;
-      var p = c.parcelas || 1;
-      out.push({ dia: dia(c.data), cat: cat, valor: (Number(c.valor) || 0) / p });
+      for(var i = 1; i <= p; i++){
+        var dest = destino(c, i), mEf = dest || addMes(mC, i - 1);
+        if(mEf !== m) continue;
+        out.push({ dia: Math.min(dia(c.data), n), cat: cat, valor: vp, tipo: (mC === m && !dest) ? 'livre' : 'agendado', kind: 'cartao' });
+      }
+    });
+    allEntries(m).forEach(function(e){
+      if(e.tipo !== 'despesa') return;
+      var o = e.origem || '', ehAssin = o.indexOf('Assinatura') === 0, ehContr = o === 'Contrato';
+      if(!ehAssin && !(ehContr && comC)) return;
+      if(!ok(e.cat)) return;
+      out.push({ dia: Math.min(dia(e.data), n), cat: e.cat, valor: Number(e.valor) || 0, tipo: 'agendado', kind: ehAssin ? 'assin' : 'contrato' });
     });
     return out;
   }
@@ -78,7 +100,9 @@
     var baseAcc = new Array(n + 1).fill(0), baseCat = {}, diasBase = [];
     bases.forEach(function(p){
       var it = itensDoMes(p, todos), np = diasNoMes(p), a = acumulado(it, np);
-      for(var dd = 1; dd <= np; dd++) diasBase.push(a[dd] - a[dd - 1]);
+      // Dia típico só com o gasto livre (o agendado tem valor e dia certos).
+      var al = acumulado(it.filter(function(x){ return x.tipo === 'livre'; }), np);
+      for(var dd = 1; dd <= np; dd++) diasBase.push(al[dd] - al[dd - 1]);
       for(var d = 1; d <= n; d++) baseAcc[d] += ateDia(a, d) / bases.length;
       var pc = porCat(it, Math.min(D || n, np));
       Object.keys(pc).forEach(function(c){ baseCat[c] = (baseCat[c] || 0) + pc[c] / bases.length; });
@@ -103,14 +127,21 @@
       var ord = diasBase.slice().sort(function(a, b){ return a - b; }), k = ord.length;
       r.diaTipico = k % 2 ? ord[(k - 1) / 2] : (ord[k / 2 - 1] + ord[k / 2]) / 2;
     }
+    // Agendado (parcelas antigas, assinaturas, contratos) tem valor e dia
+    // certos; o livre (lançamentos e compras feitas no mês) é que se projeta.
+    var agendFut = 0, livreFut = 0, livreAte = 0;
+    itens.forEach(function(i){
+      if(i.dia > D){ if(i.tipo === 'agendado') agendFut += i.valor; else livreFut += i.valor; }
+      else if(i.tipo === 'livre') livreAte += i.valor;
+    });
+    r.agendFut = agendFut; r.livreAte = livreAte;
     if(estado === 'atual'){
-      // Projeção principal (11/12/2026): o que já gastou + dias que faltam ×
-      // dia típico. Antes era a média entre o ritmo linear e "resto como a
-      // média", que exagerava quando o começo do mês teve viagem ou quando os
-      // meses da média foram atípicos. As duas seguem como referência.
-      r.projLinear = D ? gastoAte / D * n : 0;
+      // Projeção (12/12/2026): o que já foi até hoje + o agendado que ainda
+      // vem no mês + dias que faltam × dia típico (só o livre). "Ritmo destes
+      // dias" e "resto como a média" ficam só como referência.
+      r.projLinear = (D ? livreAte / D * n : 0) + (gastoAte - livreAte) + agendFut;
       r.projMedia = gastoAte + Math.max(baseFim - baseAte, 0);
-      r.projTipico = r.diaTipico != null ? gastoAte + (n - D) * r.diaTipico : null;
+      r.projTipico = r.diaTipico != null ? gastoAte + agendFut + Math.max((n - D) * r.diaTipico, livreFut) : null;
       // Lançamentos com data futura dentro do mês já contam como certos.
       r.lancadoMes = acc[n];
       r.proj = Math.max(r.projTipico != null ? r.projTipico : r.projLinear, r.lancadoMes);
@@ -127,16 +158,16 @@
     // Composição das despesas do mês (mesma soma do Resumo), para ligar o
     // gráfico ao resto do app. Sempre com Caju, como o Resumo.
     if(!todos && estado !== 'futuro'){
-      var despT = 0, fixos = 0, aportes = 0, variavel = 0;
+      var despT = 0, contratos = 0, aportes = 0, kk = { lanc: 0, cartao: 0, assin: 0, contrato: 0 };
       allEntries(m).forEach(function(e){
         if(e.tipo !== 'despesa') return;
-        var v = Number(e.valor) || 0, o = e.origem || '';
+        var v = Number(e.valor) || 0;
         despT += v;
-        if(o === 'Contrato' || o.indexOf('Assinatura') === 0) fixos += v;
+        if((e.origem || '') === 'Contrato') contratos += v;
       });
       (S.lancamentos || []).forEach(function(l){ if(l.tipo === 'despesa' && l.origemInvest && getMes(l.data) === m) aportes += Number(l.valor) || 0; });
-      itensDoMes(m, true).forEach(function(i){ variavel += i.valor; });
-      r.composicao = { total: despT, fixos: fixos, aportes: aportes, variavel: variavel, parcelas: Math.max(despT - fixos - aportes - variavel, 0) };
+      itensDoMes(m, true, false).forEach(function(i){ kk[i.kind] += i.valor; });
+      r.composicao = { total: despT, contratos: contratos, aportes: aportes, lanc: kk.lanc, cartao: kk.cartao, assin: kk.assin, contrNoGraf: comContratos() };
     }
     return r;
   }
@@ -243,10 +274,12 @@
       '<option value=""' + (omAtual ? '' : ' selected') + '>Nenhum outro m&ecirc;s</option>' +
       opcoes.map(function(p){ return '<option value="' + p + '"' + (p === omAtual ? ' selected' : '') + '>' + esc(mesNomeFull(p)) + '</option>'; }).join('') +
       '</select></label>' +
+      '<label class="rt-check"><input type="checkbox" id="rtContr" onchange="ritmoContratos(this.checked)"' + (comContratos() ? ' checked' : '') + '> Incluir contratos</label>' +
       '<label class="rt-check"><input type="checkbox" id="rtCaju" onchange="ritmoCaju(this.checked)"' + (comCaju() ? ' checked' : '') + '> Incluir Caju</label></div>';
 
     if(r.estado === 'futuro'){
-      h += '<p class="rt-vazio">Este m&ecirc;s ainda n&atilde;o come&ccedil;ou. ' + (r.bases.length ? 'Pela m&eacute;dia, o gasto vari&aacute;vel costuma fechar em <b>' + fmtV(r.baseFim) + '</b>.' : '') + '</p>';
+      h += '<p class="rt-vazio">Este m&ecirc;s ainda n&atilde;o come&ccedil;ou. J&aacute; est&atilde;o agendados <b>' + fmtV(r.agendFut) + '</b> (parcelas do cart&atilde;o e assinaturas' + (comContratos() ? ' e contratos' : '') + ').' +
+        (r.bases.length ? ' Pela m&eacute;dia, o m&ecirc;s costuma fechar em <b>' + fmtV(r.baseFim) + '</b>.' : '') + '</p>';
       pg.innerHTML = h; return;
     }
     var nomeBase = 'na m&eacute;dia dos ' + r.bases.length + ' meses anteriores';
@@ -256,7 +289,7 @@
     // Frase principal
     h += '<section class="rt-frase">' +
       '<div class="rt-big">' + fmtV(r.gastoAte) + '</div>' +
-      '<div class="rt-sub">gasto do dia a dia ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D : 'no m&ecirc;s') + ' &middot; sem contratos, assinaturas e parcelas antigas</div>' +
+      '<div class="rt-sub">gasto ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D : 'no m&ecirc;s') + ' &middot; lan&ccedil;amentos, cart&atilde;o (todas as parcelas) e assinaturas' + (comContratos() ? ' e contratos' : ', sem contratos') + '</div>' +
       (r.bases.length ? '<p class="rt-comp">' + nomeBase + ', ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D + ', ' : '') + 'foram <b>' + fmtV(r.baseAte) + '</b>' + etiqueta(dif) + '</p>'
         : '<p class="rt-comp">Ainda n&atilde;o h&aacute; meses anteriores com gastos para comparar.</p>') +
       (r.outro ? '<p class="rt-comp">em ' + esc(mesNomeFull(r.outro)) + ', ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D + ', ' : '') + 'foram <b>' + fmtV(r.outroAte) + '</b>' + etiqueta(pct(r.gastoAte, r.outroAte)) + '</p>' : '') +
@@ -276,27 +309,29 @@
     if(r.estado === 'atual'){
       var difPlan = r.planejado ? r.planejado - r.proj : null;
       h += '<section class="rt-grid">' +
-        '<div class="rt-kpi"><span class="rt-rot">Dia a dia projetado</span><span class="rt-val">' + fmtV(r.proj) + '</span>' +
+        '<div class="rt-kpi"><span class="rt-rot">Gasto projetado do m&ecirc;s</span><span class="rt-val">' + fmtV(r.proj) + '</span>' +
           (r.projTipico != null
-            ? '<span class="rt-det">' + fmtV(r.gastoAte) + ' at&eacute; hoje + ' + (r.n - r.D) + ' dias &times; ' + fmtV(r.diaTipico) + ' (seu dia t&iacute;pico)</span>' +
+            ? '<span class="rt-det">' + fmtV(r.gastoAte) + ' at&eacute; hoje + ' + fmtV(r.agendFut) + ' j&aacute; agendados + ' + (r.n - r.D) + ' dias &times; ' + fmtV(r.diaTipico) + ' (seu dia t&iacute;pico)</span>' +
               '<span class="rt-det">refer&ecirc;ncia: ritmo destes ' + r.D + ' dias ' + fmtV(r.projLinear) + ' &middot; resto como a m&eacute;dia ' + fmtV(r.projMedia) + '</span>'
             : '<span class="rt-det">no ritmo destes ' + r.D + ' dias (ainda sem meses anteriores para comparar)</span>') + '</div>' +
         '<div class="rt-kpi"><span class="rt-rot">Saldo projetado do m&ecirc;s</span><span class="rt-val' + (r.saldoProj < 0 ? ' rt-neg' : '') + '">' + fmtV(r.saldoProj) + '</span>' +
-          '<span class="rt-det">receitas ' + fmtV(r.receitas) + ' &minus; fixos e parcelas ' + fmtV(r.comprometido) + ' &minus; vari&aacute;vel projetado</span></div>' +
+          '<span class="rt-det">receitas ' + fmtV(r.receitas) + ' &minus; gasto projetado' + (r.comprometido > 0.5 ? ' &minus; ' + fmtV(r.comprometido) + ' fora do gr&aacute;fico (' + (comContratos() ? 'aportes' : 'contratos e aportes') + ')' : '') + '</span></div>' +
         (r.planejado ? '<div class="rt-kpi"><span class="rt-rot">Planejado (limites)</span><span class="rt-val">' + fmtV(r.planejado) + '</span>' +
           '<span class="rt-det ' + (difPlan < 0 ? 'rt-neg' : '') + '">' + (difPlan >= 0 ? 'sobram ' + fmtV(difPlan) + ' no ritmo projetado' : 'passa ' + fmtV(-difPlan) + ' no ritmo projetado') + '</span></div>' : '') +
         '</section>';
-      if(r.diaTipico != null) h += '<p class="rt-aviso">Dia t&iacute;pico = o gasto de um dia comum nos 3 meses anteriores (a mediana: metade dos dias gastou menos que isso). Dias de viagem ou festa n&atilde;o puxam esse n&uacute;mero.</p>';
+      if(r.diaTipico != null) h += '<p class="rt-aviso">Dia t&iacute;pico = o gasto de um dia comum nos 3 meses anteriores, s&oacute; com lan&ccedil;amentos e compras novas (a mediana: metade dos dias gastou menos que isso). Dias de viagem ou festa n&atilde;o puxam esse n&uacute;mero. Parcelas antigas, assinaturas e contratos entram pelo valor e dia certos.</p>';
     }
 
     // Como o gráfico se encaixa nas despesas do mês (mesmo total do Resumo).
     if(r.composicao){
       var cp = r.composicao;
       h += '<section class="rt-card rt-comp-box"><h3 class="rt-h3">Despesas de ' + esc(mesNomeFull(r.m)) + ' no app: ' + fmtV(cp.total) + '</h3>' +
-        '<div class="rt-linha"><span>Contratos e assinaturas (fixos)</span><span>' + fmtV(cp.fixos) + '</span></div>' +
-        '<div class="rt-linha"><span>Parcelas de compras de meses anteriores</span><span>' + fmtV(cp.parcelas) + '</span></div>' +
-        (cp.aportes ? '<div class="rt-linha"><span>Aportes em investimentos</span><span>' + fmtV(cp.aportes) + '</span></div>' : '') +
-        '<div class="rt-linha rt-linha-dest"><span>Gasto do dia a dia (este gr&aacute;fico' + (comCaju() ? '' : ', aqui com Caju') + ')</span><span>' + fmtV(cp.variavel) + '</span></div>' +
+        '<div class="rt-linha"><span>Lan&ccedil;amentos</span><span>' + fmtV(cp.lanc) + '</span></div>' +
+        '<div class="rt-linha"><span>Cart&atilde;o (todas as parcelas do m&ecirc;s)</span><span>' + fmtV(cp.cartao) + '</span></div>' +
+        '<div class="rt-linha"><span>Assinaturas</span><span>' + fmtV(cp.assin) + '</span></div>' +
+        '<div class="rt-linha' + (cp.contrNoGraf ? '' : ' rt-fora') + '"><span>Contratos' + (cp.contrNoGraf ? '' : ' (fora do gr&aacute;fico)') + '</span><span>' + fmtV(cp.contratos) + '</span></div>' +
+        (cp.aportes ? '<div class="rt-linha rt-fora"><span>Aportes em investimentos (fora do gr&aacute;fico)</span><span>' + fmtV(cp.aportes) + '</span></div>' : '') +
+        '<div class="rt-linha rt-linha-dest"><span>No gr&aacute;fico' + (comCaju() ? '' : ' (aqui com Caju)') + '</span><span>' + fmtV(cp.lanc + cp.cartao + cp.assin + (cp.contrNoGraf ? cp.contratos : 0)) + '</span></div>' +
         '</section>';
     }
 
@@ -317,7 +352,7 @@
           }).join('') + '</div></section>';
       }
     }
-    h += '<p class="rt-nota">Conta lan&ccedil;amentos de despesa e compras no cart&atilde;o feitas no m&ecirc;s (parcela do m&ecirc;s, no dia da compra). Contratos, assinaturas, parcelas de compras antigas e aportes ficam fora do ritmo e entram s&oacute; no saldo projetado.</p>';
+    h += '<p class="rt-nota">Conta lan&ccedil;amentos de despesa, todas as parcelas do cart&atilde;o que caem no m&ecirc;s (no dia da compra; antecipadas no m&ecirc;s em que foram pagas) e assinaturas (dia 15). Contratos entram com "Incluir contratos", no dia do vencimento. Aportes ficam fora e entram s&oacute; no saldo projetado.</p>';
     pg.innerHTML = h;
     var card = pg.querySelector('.rt-card'); if(card) interagir(card, r);
   }
@@ -325,6 +360,7 @@
   // Ao trocar o mês aberto, a 3ª linha volta para o mês anterior a ele.
   window.ritmoMes = function(n){ mesSel = addMes(mesSel || mesAtual(), n); outroMes = null; render(); };
   window.ritmoOutro = function(v){ outroMes = v || ''; render(); };
+  window.ritmoContratos = function(v){ try { localStorage.setItem(CHAVE_CONTR, v ? '1' : '0'); } catch(e){} render(); };
   window.ritmoCaju = function(v){ try { localStorage.setItem(CHAVE_CAJU, v ? '1' : '0'); } catch(e){} render(); };
   window.ritmoCalcular = calcular;
 

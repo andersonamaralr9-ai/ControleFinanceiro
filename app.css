@@ -2472,3 +2472,5 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
 .rt-linha-dest{font-weight:600;color:var(--tx);}
 .rt-linha-dest span:last-child{color:var(--pri2,var(--tx));}
 .rt-kpi .rt-det + .rt-det{opacity:.85;}
+.rt-linha.rt-fora{color:var(--tx3);}
+.rt-linha.rt-fora span:last-child{color:var(--tx3);}
