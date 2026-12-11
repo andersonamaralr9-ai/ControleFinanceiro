@@ -16,7 +16,7 @@
 var AREAS = [
   { titulo: 'Início',      ids: ['nav-resumo', 'nav-ia'] },
   { titulo: 'Movimentos',  ids: ['nav-lancs', 'nav-checkpag', 'nav-cartoes', 'nav-compras', 'nav-assinaturas', 'nav-contratos'] },
-  { titulo: 'Planejar',    ids: ['nav-planejamento'] },
+  { titulo: 'Planejar',    ids: ['nav-planejamento', 'nav-ritmo'] },
   { titulo: 'Patrimônio',  ids: ['nav-investimentos', 'nav-patrimonio'] },
   { titulo: 'Relatórios',  ids: ['nav-extrato', 'nav-extratoCat', 'nav-balancete', 'nav-relatorios'] },
   { titulo: 'Outros',      ids: [] },   // preenchido com o que não estiver listado
