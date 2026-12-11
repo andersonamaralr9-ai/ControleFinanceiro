@@ -2474,3 +2474,25 @@ td, .rel-table td, .inv-panel-card-row .val, .ips-val, .proj-val {
 .rt-kpi .rt-det + .rt-det{opacity:.85;}
 .rt-linha.rt-fora{color:var(--tx3);}
 .rt-linha.rt-fora span:last-child{color:var(--tx3);}
+
+/* Ritmo do mês: tipos e várias comparações (12/12/2026) */
+.rt-bloco{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;}
+.rt-bloco-rot{font-size:.7em;text-transform:uppercase;letter-spacing:.6px;font-weight:700;color:var(--tx3);min-width:96px;}
+.rt-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1;min-width:0;}
+.rt-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--bg4);border-radius:18px;background:var(--bg3);color:var(--tx3);font-size:.8em;cursor:pointer;user-select:none;}
+.rt-chip input{margin:0;accent-color:var(--pri);}
+.rt-chip.on{color:var(--tx);border-color:var(--pri);background:var(--bg2);}
+.rt-comp-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px 0 10px;border:1px solid var(--bg4);border-radius:18px;background:var(--bg2);color:var(--tx);font-size:.8em;}
+.rt-comp-chip small{color:var(--tx3);}
+.rt-x{border:0;background:none;color:var(--tx3);font-size:1.2em;line-height:1;width:28px;height:28px;border-radius:50%;cursor:pointer;}
+.rt-x:hover{color:var(--dn2);background:var(--bg3);}
+.rt-add{width:auto;min-width:150px;max-width:100%;min-height:36px;padding:4px 10px;font-size:.8em;}
+.rt-max{color:var(--tx3);font-size:.75em;}
+.rt-amostra{width:22px;height:6px;flex:0 0 auto;vertical-align:middle;margin-right:2px;}
+.rt-comp .rt-amostra{margin-right:6px;}
+.rt-leg span{gap:6px;}
+@media(max-width:600px){
+  .rt-bloco-rot{min-width:0;flex:1 1 100%;}
+  .rt-cat{grid-template-columns:1.4fr 1fr 1fr 1fr!important;}
+  .rt-cat .rt-c-extra{display:none;}
+}
