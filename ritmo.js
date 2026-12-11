@@ -75,9 +75,10 @@
     var D = estado === 'atual' ? dia(hoje) : estado === 'passado' ? n : 0;
     var itens = itensDoMes(m, todos), acc = acumulado(itens, n);
     var bases = mesesBase(m, todos);
-    var baseAcc = new Array(n + 1).fill(0), baseCat = {};
+    var baseAcc = new Array(n + 1).fill(0), baseCat = {}, diasBase = [];
     bases.forEach(function(p){
       var it = itensDoMes(p, todos), np = diasNoMes(p), a = acumulado(it, np);
+      for(var dd = 1; dd <= np; dd++) diasBase.push(a[dd] - a[dd - 1]);
       for(var d = 1; d <= n; d++) baseAcc[d] += ateDia(a, d) / bases.length;
       var pc = porCat(it, Math.min(D || n, np));
       Object.keys(pc).forEach(function(c){ baseCat[c] = (baseCat[c] || 0) + pc[c] / bases.length; });
@@ -95,12 +96,24 @@
       r.outroAte = ateDia(r.outroAcc, D); r.outroFim = oa[on];
       r.outroCat = porCat(oit, Math.min(D || n, on));
     }
+    // Dia típico = MEDIANA do gasto por dia nos meses da média (dias sem gasto
+    // contam como zero). A média por dia é puxada por poucos dias caros
+    // (viagem, festa): no histórico real, mediana R$ 178 × média R$ 363.
+    if(diasBase.length){
+      var ord = diasBase.slice().sort(function(a, b){ return a - b; }), k = ord.length;
+      r.diaTipico = k % 2 ? ord[(k - 1) / 2] : (ord[k / 2 - 1] + ord[k / 2]) / 2;
+    }
     if(estado === 'atual'){
+      // Projeção principal (11/12/2026): o que já gastou + dias que faltam ×
+      // dia típico. Antes era a média entre o ritmo linear e "resto como a
+      // média", que exagerava quando o começo do mês teve viagem ou quando os
+      // meses da média foram atípicos. As duas seguem como referência.
       r.projLinear = D ? gastoAte / D * n : 0;
       r.projMedia = gastoAte + Math.max(baseFim - baseAte, 0);
+      r.projTipico = r.diaTipico != null ? gastoAte + (n - D) * r.diaTipico : null;
       // Lançamentos com data futura dentro do mês já contam como certos.
       r.lancadoMes = acc[n];
-      r.proj = Math.max(bases.length ? (D < 8 ? r.projMedia : (r.projLinear + r.projMedia) / 2) : r.projLinear, r.lancadoMes);
+      r.proj = Math.max(r.projTipico != null ? r.projTipico : r.projLinear, r.lancadoMes);
       // Saldo projetado: tudo do mês (allEntries) com o variável trocado pela projeção.
       var filtrado = !todos && !comCaju();
       var tudo = filtrado ? calcular(m, true) : r;
@@ -110,6 +123,20 @@
       r.saldoProj = rec - r.comprometido - tudo.proj;
       var lim = (S.planejamento && S.planejamento[m]) || {};
       r.planejado = Object.keys(lim).reduce(function(s, c){ return s + ((!filtrado || !/^Caju/.test(c)) ? (Number(lim[c]) || 0) : 0); }, 0);
+    }
+    // Composição das despesas do mês (mesma soma do Resumo), para ligar o
+    // gráfico ao resto do app. Sempre com Caju, como o Resumo.
+    if(!todos && estado !== 'futuro'){
+      var despT = 0, fixos = 0, aportes = 0, variavel = 0;
+      allEntries(m).forEach(function(e){
+        if(e.tipo !== 'despesa') return;
+        var v = Number(e.valor) || 0, o = e.origem || '';
+        despT += v;
+        if(o === 'Contrato' || o.indexOf('Assinatura') === 0) fixos += v;
+      });
+      (S.lancamentos || []).forEach(function(l){ if(l.tipo === 'despesa' && l.origemInvest && getMes(l.data) === m) aportes += Number(l.valor) || 0; });
+      itensDoMes(m, true).forEach(function(i){ variavel += i.valor; });
+      r.composicao = { total: despT, fixos: fixos, aportes: aportes, variavel: variavel, parcelas: Math.max(despT - fixos - aportes - variavel, 0) };
     }
     return r;
   }
@@ -229,7 +256,7 @@
     // Frase principal
     h += '<section class="rt-frase">' +
       '<div class="rt-big">' + fmtV(r.gastoAte) + '</div>' +
-      '<div class="rt-sub">gasto vari&aacute;vel ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D : 'no m&ecirc;s') + '</div>' +
+      '<div class="rt-sub">gasto do dia a dia ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D : 'no m&ecirc;s') + ' &middot; sem contratos, assinaturas e parcelas antigas</div>' +
       (r.bases.length ? '<p class="rt-comp">' + nomeBase + ', ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D + ', ' : '') + 'foram <b>' + fmtV(r.baseAte) + '</b>' + etiqueta(dif) + '</p>'
         : '<p class="rt-comp">Ainda n&atilde;o h&aacute; meses anteriores com gastos para comparar.</p>') +
       (r.outro ? '<p class="rt-comp">em ' + esc(mesNomeFull(r.outro)) + ', ' + (r.estado === 'atual' ? 'at&eacute; o dia ' + r.D + ', ' : '') + 'foram <b>' + fmtV(r.outroAte) + '</b>' + etiqueta(pct(r.gastoAte, r.outroAte)) + '</p>' : '') +
@@ -249,14 +276,28 @@
     if(r.estado === 'atual'){
       var difPlan = r.planejado ? r.planejado - r.proj : null;
       h += '<section class="rt-grid">' +
-        '<div class="rt-kpi"><span class="rt-rot">Vari&aacute;vel projetado</span><span class="rt-val">' + fmtV(r.proj) + '</span>' +
-          '<span class="rt-det">no ritmo atual ' + fmtV(r.projLinear) + (r.bases.length ? ' &middot; se o resto for como a m&eacute;dia ' + fmtV(r.projMedia) : '') + '</span></div>' +
+        '<div class="rt-kpi"><span class="rt-rot">Dia a dia projetado</span><span class="rt-val">' + fmtV(r.proj) + '</span>' +
+          (r.projTipico != null
+            ? '<span class="rt-det">' + fmtV(r.gastoAte) + ' at&eacute; hoje + ' + (r.n - r.D) + ' dias &times; ' + fmtV(r.diaTipico) + ' (seu dia t&iacute;pico)</span>' +
+              '<span class="rt-det">refer&ecirc;ncia: ritmo destes ' + r.D + ' dias ' + fmtV(r.projLinear) + ' &middot; resto como a m&eacute;dia ' + fmtV(r.projMedia) + '</span>'
+            : '<span class="rt-det">no ritmo destes ' + r.D + ' dias (ainda sem meses anteriores para comparar)</span>') + '</div>' +
         '<div class="rt-kpi"><span class="rt-rot">Saldo projetado do m&ecirc;s</span><span class="rt-val' + (r.saldoProj < 0 ? ' rt-neg' : '') + '">' + fmtV(r.saldoProj) + '</span>' +
           '<span class="rt-det">receitas ' + fmtV(r.receitas) + ' &minus; fixos e parcelas ' + fmtV(r.comprometido) + ' &minus; vari&aacute;vel projetado</span></div>' +
         (r.planejado ? '<div class="rt-kpi"><span class="rt-rot">Planejado (limites)</span><span class="rt-val">' + fmtV(r.planejado) + '</span>' +
           '<span class="rt-det ' + (difPlan < 0 ? 'rt-neg' : '') + '">' + (difPlan >= 0 ? 'sobram ' + fmtV(difPlan) + ' no ritmo projetado' : 'passa ' + fmtV(-difPlan) + ' no ritmo projetado') + '</span></div>' : '') +
         '</section>';
-      if(r.D < 8) h += '<p class="rt-aviso">In&iacute;cio do m&ecirc;s: com poucos dias, a proje&ccedil;&atilde;o se apoia mais na m&eacute;dia dos meses anteriores e ainda pode mudar bastante.</p>';
+      if(r.diaTipico != null) h += '<p class="rt-aviso">Dia t&iacute;pico = o gasto de um dia comum nos 3 meses anteriores (a mediana: metade dos dias gastou menos que isso). Dias de viagem ou festa n&atilde;o puxam esse n&uacute;mero.</p>';
+    }
+
+    // Como o gráfico se encaixa nas despesas do mês (mesmo total do Resumo).
+    if(r.composicao){
+      var cp = r.composicao;
+      h += '<section class="rt-card rt-comp-box"><h3 class="rt-h3">Despesas de ' + esc(mesNomeFull(r.m)) + ' no app: ' + fmtV(cp.total) + '</h3>' +
+        '<div class="rt-linha"><span>Contratos e assinaturas (fixos)</span><span>' + fmtV(cp.fixos) + '</span></div>' +
+        '<div class="rt-linha"><span>Parcelas de compras de meses anteriores</span><span>' + fmtV(cp.parcelas) + '</span></div>' +
+        (cp.aportes ? '<div class="rt-linha"><span>Aportes em investimentos</span><span>' + fmtV(cp.aportes) + '</span></div>' : '') +
+        '<div class="rt-linha rt-linha-dest"><span>Gasto do dia a dia (este gr&aacute;fico' + (comCaju() ? '' : ', aqui com Caju') + ')</span><span>' + fmtV(cp.variavel) + '</span></div>' +
+        '</section>';
     }
 
     // Por categoria
